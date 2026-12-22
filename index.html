@@ -199,7 +199,8 @@ const PANTALLAS = {
     <div class="g3">${boton('data-tab', 'huevos', tab, 'Huevos')}${boton('data-tab', 'alimento', tab, 'Alimento')}${boton('data-tab', 'despachos', tab, 'Despachos')}</div>
     <div class="g3">${boton('data-per', 'dia', periodo, 'Día')}${boton('data-per', 'semana', periodo, 'Semana')}${boton('data-per', 'mes', periodo, 'Mes')}</div>
     <div class="card"><b>${titulo}</b><div class="bars">${serie.map((v, i) => `<div class="c"><span>${v >= 10000 ? fmt(v / 1000) + 'k' : fmt(v)}</span><i style="height:${Math.round(v / max * 140)}px;background:${color}"></i><span>${etiqueta(claves[i])}</span></div>`).join('')}</div></div>
-    ${extra}<button class="sec" data-a="csvConteo">Descargar conteo (Excel)</button><button class="sec" data-a="csvMovs">Descargar alimento y despachos (Excel)</button>`;
+    ${extra}<h2>Descargar en Excel</h2><div class="sm">Usa la fecha elegida en Inicio: ${fechaLarga(fecha)}</div>
+    <button data-a="planillaDia">Planilla del día</button><button class="sec" data-a="informeMes">Informe del mes</button><button class="sec" data-a="copiaCompleta">Copia completa de los datos</button>`;
   },
 
   ajustes: () => `${volver}<h1>Ajustes</h1><p class="sm">Cambiar nombres o desactivar jaulas no borra lo ya anotado.</p>
@@ -222,6 +223,194 @@ function calcular() {
   if (vista === 'captura') { const t = document.getElementById('tj'); if (t) t.textContent = sum([...document.querySelectorAll('.nivel')].map(i => num(i.value))); }
 }
 
+/* ---------- Excel (.xlsx) sin librerías, para que funcione sin señal ---------- */
+function libro() {
+  const estilos = [''], fuentes = ['<font><sz val="10"/><name val="Arial"/></font>'], rellenos = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
+  const idx = (lista, x) => { let i = lista.indexOf(x); if (i < 0) i = lista.push(x) - 1; return i; };
+  const estilo = ({ b, sz = 10, color = '1C241D', fondo, borde = 'C9D2C6', al = 'center', fmt = 0 } = {}) => {
+    const fu = idx(fuentes, `<font>${b ? '<b/>' : ''}<sz val="${sz}"/><color rgb="FF${color}"/><name val="Arial"/></font>`);
+    const re = fondo ? idx(rellenos, `<fill><patternFill patternType="solid"><fgColor rgb="FF${fondo}"/></patternFill></fill>`) : 0;
+    return idx(estilos, `<xf numFmtId="${fmt}" fontId="${fu}" fillId="${re}" borderId="${borde ? 1 : 0}" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${al}" vertical="center" wrapText="1"/></xf>`);
+  };
+  const hojas = [];
+  const hoja = (nombre, anchos, { horizontal = false, unaPagina = false } = {}) => {
+    const h = { nombre, anchos, horizontal, unaPagina, filas: [], uniones: [], altos: {} };
+    // Escribe desde (col, fila), base 0. span > 1 combina celdas.
+    h.celda = (col, fila, v, s, span = 1) => {
+      (h.filas[fila] ||= [])[col] = { v, s };
+      for (let i = 1; i < span; i++) h.filas[fila][col + i] = { v: '', s };
+      if (span > 1) h.uniones.push(ref(col, fila) + ':' + ref(col + span - 1, fila));
+    };
+    hojas.push(h); return h;
+  };
+  return { estilo, hoja, bytes: () => empaquetar(hojas, estilos, fuentes, rellenos) };
+}
+const letra = c => (c >= 26 ? letra(Math.floor(c / 26) - 1) : '') + String.fromCharCode(65 + c % 26);
+const ref = (c, f) => letra(c) + (f + 1);
+const xml = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function empaquetar(hojas, estilos, fuentes, rellenos) {
+  const NS = 'http://schemas.openxmlformats.org/', REL = NS + 'officeDocument/2006/relationships';
+  const cab = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const celdaXml = (c, col, fila) => {
+    if (!c) return '';
+    const a = `r="${ref(col, fila)}" s="${c.s}"`;
+    if (c.v && c.v.f) return `<c ${a}${typeof c.v.v === 'string' ? ' t="str"' : ''}><f>${xml(c.v.f)}</f><v>${xml(c.v.v)}</v></c>`;
+    if (typeof c.v === 'number') return `<c ${a}><v>${c.v}</v></c>`;
+    return c.v === '' || c.v == null ? `<c ${a}/>` : `<c ${a} t="inlineStr"><is><t>${xml(c.v)}</t></is></c>`;
+  };
+  const hojaXml = h => `${cab}<worksheet xmlns="${NS}spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>
+<cols>${h.anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>
+<sheetData>${Array.from(h.filas, (f, i) => `<row r="${i + 1}"${h.altos[i] ? ` ht="${h.altos[i]}" customHeight="1"` : ''}>${Array.from(f || [], (c, j) => celdaXml(c, j, i)).join('')}</row>`).join('')}</sheetData>
+${h.uniones.length ? `<mergeCells count="${h.uniones.length}">${h.uniones.map(u => `<mergeCell ref="${u}"/>`).join('')}</mergeCells>` : ''}
+<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
+<pageSetup paperSize="1" orientation="${h.horizontal ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="${h.unaPagina ? 1 : 0}"/></worksheet>`;
+  const lado = n => `<${n} style="thin"><color rgb="FFB7C2B4"/></${n}>`;
+  const archivos = {
+    '[Content_Types].xml': `${cab}<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${hojas.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`,
+    '_rels/.rels': `${cab}<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    'xl/workbook.xml': `${cab}<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${REL}"><sheets>${hojas.map((h, i) => `<sheet name="${xml(h.nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr fullCalcOnLoad="1"/></workbook>`,
+    'xl/_rels/workbook.xml.rels': `${cab}<Relationships xmlns="${NS}package/2006/relationships">${hojas.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${hojas.length + 1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml': `${cab}<styleSheet xmlns="${NS}spreadsheetml/2006/main"><fonts count="${fuentes.length}">${fuentes.join('')}</fonts><fills count="${rellenos.length}">${rellenos.join('')}</fills><borders count="2"><border/><border>${lado('left')}${lado('right')}${lado('top')}${lado('bottom')}</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="${estilos.length}"><xf/>${estilos.slice(1).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
+  };
+  hojas.forEach((h, i) => archivos[`xl/worksheets/sheet${i + 1}.xml`] = hojaXml(h));
+  return zip(archivos);
+}
+function zip(archivos) {
+  const enc = new TextEncoder(), partes = [], indice = [];
+  const tabla = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+  const crc = d => { let c = ~0; for (const b of d) c = tabla[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; };
+  const bloque = (...campos) => { const b = []; for (const [v, n] of campos) for (let i = 0; i < n; i++) b.push((v >>> (8 * i)) & 255); return new Uint8Array(b); };
+  let pos = 0;
+  for (const [nombre, texto] of Object.entries(archivos)) {
+    const n = enc.encode(nombre), d = enc.encode(texto), c = crc(d);
+    const comun = [[20, 2], [0x800, 2], [0, 2], [0, 2], [33, 2], [c, 4], [d.length, 4], [d.length, 4], [n.length, 2], [0, 2]];
+    partes.push(bloque([0x04034b50, 4], ...comun), n, d);
+    indice.push(bloque([0x02014b50, 4], [20, 2], ...comun, [0, 2], [0, 2], [0, 2], [0, 4], [pos, 4]), n);
+    pos += 30 + n.length + d.length;
+  }
+  const tam = indice.reduce((s, x) => s + x.length, 0), total = indice.length / 2;
+  const fin = bloque([0x06054b50, 4], [0, 4], [total, 2], [total, 2], [tam, 4], [pos, 4], [0, 2]);
+  return new Blob([...partes, ...indice, fin], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+/* ---------- informes en Excel ---------- */
+const corta = f => f.split('-').reverse().join('/');
+const nombreSec = id => config.secciones.find(s => s.id === id)?.nombre || id;
+const codigoDe = id => config.secciones.flatMap(s => s.jaulas).find(j => j.id === id)?.codigo || id;
+const responsables = d => [...new Set([...Object.values(d?.jaulas || {}).map(r => r.por), d?.por].filter(Boolean))].join(', ');
+const suave = c => [1, 3, 5].map((_, i) => Math.round(parseInt(c.slice(i * 2, i * 2 + 2), 16) * 0.1 + 255 * 0.9).toString(16).padStart(2, '0')).join('').toUpperCase();
+const colorDe = s => s.color.slice(1).toUpperCase();
+const formula = (f, v) => ({ f, v });
+function descargar(nombre, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre + '.xlsx'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function titulo(L, h, ancho, texto, sub) {
+  h.celda(0, 0, texto, L.estilo({ b: true, sz: 16, color: '1F5C2E', borde: null }), ancho); h.altos[0] = 30;
+  h.celda(0, 1, sub, L.estilo({ b: true, borde: null }), ancho); h.altos[1] = 20;
+}
+
+// Igual a la hoja de papel: secciones con sus colores, L1 a L5, totales y resumen del día.
+function planillaDia() {
+  const d = dias[fecha]; if (!d) return aviso('No hay registros en la fecha elegida');
+  const L = libro(), h = L.hoja('Planilla', [5, 11, 6, 6, 6, 6, 6, 8, 2, 5, 11, 6, 6, 6, 6, 6, 8], { unaPagina: true });
+  titulo(L, h, 17, 'PLANILLA DE CONTROL DIARIO DE POSTURA DE CODORNICES', `Fecha: ${corta(fecha)}     Responsable: ${responsables(d)}`);
+  let f = 3; const resumen = [];
+  for (const s of config.secciones) {
+    const color = colorDe(s), claro = suave(color);
+    const ids = [...new Set([...s.jaulas.filter(j => j.activa).map(j => j.id), ...Object.keys(d.jaulas || {}).filter(id => d.jaulas[id].sec === s.id)])]
+      .filter(id => !d.jaulas?.[id] || d.jaulas[id].sec === s.id);
+    if (!ids.length) continue;
+    const banda = L.estilo({ b: true, sz: 12, color: 'FFFFFF', fondo: color });
+    const enc = L.estilo({ b: true, color: 'FFFFFF', fondo: color }), cel = L.estilo(), tot = L.estilo({ b: true, fondo: claro });
+    h.celda(0, f, 'SECCIÓN: ' + s.nombre.toUpperCase(), banda, 17); h.altos[f++] = 22;
+    const doble = ids.length > 12, mitad = doble ? Math.ceil(ids.length / 2) : ids.length;
+    const anchos = doble ? [1, 1, 1, 1, 1, 1, 1, 1] : [1, 2, 2, 2, 2, 2, 2, 4];
+    const fila = (col, fi, valores, estilos) => valores.map((v, i) => { const c = col; h.celda(c, fi, v, estilos[i] ?? estilos[0], anchos[i]); col += anchos[i]; return c; });
+    const encab = ['#', 'JAULA', 'L1', 'L2', 'L3', 'L4', 'L5', 'TOTAL'];
+    fila(0, f, encab, [enc]); if (doble) fila(9, f, encab, [enc]); f++;
+    const celdasTotal = [];
+    ids.forEach((id, i) => {
+      const fi = f + (i % mitad), col = i < mitad ? 0 : 9, r = d.jaulas?.[id];
+      let c = col; const cols = anchos.map(a => { const x = c; c += a; return x; });
+      const rango = `${ref(cols[2], fi)}:${ref(cols[6] + anchos[6] - 1, fi)}`;
+      fila(col, fi, [i + 1, codigoDe(id), ...(r ? r.n : ['', '', '', '', '']), r ? formula(`SUM(${rango})`, totalJaula(r)) : ''], [cel, cel, cel, cel, cel, cel, cel, tot]);
+      celdasTotal.push(ref(cols[7], fi));
+    });
+    f += mitad;
+    const suma = sum(ids.map(id => totalJaula(d.jaulas?.[id])));
+    const pie = L.estilo({ b: true, sz: 11, fondo: claro });
+    h.celda(0, f, 'TOTAL ' + s.nombre.toUpperCase(), L.estilo({ b: true, sz: 11, fondo: claro, al: 'left' }), 13);
+    h.celda(13, f, formula(`SUM(${celdasTotal.join(',')})`, suma), pie, 4);
+    resumen.push({ s, v: suma, celda: ref(13, f) }); h.altos[f] = 19; f += 2;
+  }
+  const enc = L.estilo({ b: true, color: 'FFFFFF', fondo: '1F5C2E' }), izq = L.estilo({ al: 'left' }), val = L.estilo({ b: true, fmt: 3 });
+  h.celda(0, f++, 'RESUMEN DEL DÍA', enc, 17);
+  for (const r of resumen) { h.celda(0, f, r.s.nombre, L.estilo({ b: true, color: colorDe(r.s), al: 'left' }), 13); h.celda(13, f++, formula(r.celda, r.v), val, 4); }
+  const total = f; h.celda(0, f, 'TOTAL GENERAL', L.estilo({ b: true, sz: 12, color: 'FFFFFF', fondo: '1F5C2E', al: 'left' }), 13);
+  h.celda(13, f++, formula(`SUM(${resumen.map(r => r.celda).join(',')})`, totalDia(d)), L.estilo({ b: true, sz: 12, color: 'FFFFFF', fondo: '1F5C2E', fmt: 3 }), 4);
+  const dato = (t, v, s = val) => { h.celda(0, f, t, izq, 13); h.celda(13, f++, v, s, 4); };
+  const fAves = f; dato('Total de aves', d.aves || ''); const fBajas = f; dato('Bajas', d.bajas ?? ''); dato('Huevos rotos', d.rotos ?? '');
+  const vivas = num(d.aves) - num(d.bajas);
+  dato('Porcentaje de postura', vivas > 0 ? formula(`${ref(13, total)}/(${ref(13, fAves)}-${ref(13, fBajas)})`, totalDia(d) / vivas) : 'Sin total de aves', L.estilo({ b: true, fmt: 10 }));
+  descargar('planilla-' + fecha, L.bytes());
+}
+
+// Tabla con encabezado y fila de totales opcional (columnas en `sumar`).
+function tabla(L, h, f, encabezados, filas, sumar = []) {
+  const enc = L.estilo({ b: true, color: 'FFFFFF', fondo: '1F5C2E' }), pares = [L.estilo({ fmt: 3 }), L.estilo({ fmt: 3, fondo: 'F1F5EF' })], pct = [L.estilo({ fmt: 10 }), L.estilo({ fmt: 10, fondo: 'F1F5EF' })];
+  encabezados.forEach((t, i) => h.celda(i, f, t, enc)); h.altos[f] = 28; f++;
+  const inicio = f;
+  filas.forEach((fila, n) => { fila.forEach((v, i) => h.celda(i, f, v?.pct !== undefined ? v.pct : v ?? '', v?.pct !== undefined ? pct[n % 2] : pares[n % 2])); f++; });
+  if (sumar.length && filas.length) {
+    const tot = L.estilo({ b: true, fondo: 'DCE7D8', fmt: 3 });
+    encabezados.forEach((_, i) => h.celda(i, f, i === 0 ? 'TOTAL' : sumar.includes(i) ? formula(`SUM(${ref(i, inicio)}:${ref(i, f - 1)})`, sum(filas.map(x => num(x[i])))) : '', tot));
+    f++;
+  }
+  return f;
+}
+function informeMes() {
+  const mes = fecha.slice(0, 7), fechas = Object.keys(dias).filter(f => f.startsWith(mes)).sort();
+  const delMes = movs.filter(m => !m.anulado && m.fecha.startsWith(mes)).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  if (!fechas.length && !delMes.length) return aviso('No hay registros en el mes elegido');
+  const L = libro(), nombreMes = new Date(mes + '-15T12:00').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }).toUpperCase();
+  const secs = config.secciones, n = secs.length;
+  const a = L.hoja('Por día', [12, ...secs.map(() => 13), 11, 9, 8, 8, 10, 28], { horizontal: true });
+  titulo(L, a, n + 7, 'PRODUCCIÓN DIARIA DE HUEVOS', nombreMes);
+  tabla(L, a, 3, ['Fecha', ...secs.map(s => s.nombre), 'Total huevos', 'Aves', 'Bajas', 'Rotos', 'Postura', 'Responsable'], fechas.map(f => {
+    const d = dias[f], vivas = num(d.aves) - num(d.bajas);
+    return [corta(f), ...secs.map(s => sum(Object.values(d.jaulas || {}).filter(r => r.sec === s.id).map(totalJaula))), totalDia(d), d.aves || '', d.bajas ?? '', d.rotos ?? '', vivas > 0 ? { pct: totalDia(d) / vivas } : '', responsables(d)];
+  }), [...secs.map((_, i) => i + 1), n + 1, n + 3, n + 4]);
+  const ids = [...new Set([...activas().map(j => j.id), ...fechas.flatMap(f => Object.keys(dias[f].jaulas || {}))])];
+  const b = L.hoja('Por jaula', [11, 18, ...fechas.map(() => 7), 10], { horizontal: true });
+  titulo(L, b, Math.max(8, fechas.length + 3), 'HUEVOS POR JAULA Y POR DÍA', nombreMes);
+  tabla(L, b, 3, ['Jaula', 'Sección', ...fechas.map(f => f.slice(8) + '/' + f.slice(5, 7)), 'Total'], ids.map(id => {
+    const v = fechas.map(f => dias[f].jaulas?.[id] ? totalJaula(dias[f].jaulas[id]) : '');
+    const sec = config.secciones.find(s => s.jaulas.some(j => j.id === id))?.nombre || '';
+    return [codigoDe(id), sec, ...v, sum(v.map(num))];
+  }), [...fechas.map((_, i) => i + 2), fechas.length + 2]);
+  const c = L.hoja('Alimento y despachos', [12, 12, 9, 9, 10, 10, 12, 22]);
+  titulo(L, c, 8, 'ALIMENTO Y DESPACHOS', nombreMes);
+  tabla(L, c, 3, ['Fecha', 'Tipo', 'Bultos', 'Kilos', 'Cajas de 500', 'Estuches de 24', 'Huevos despachados', 'Anotó'], delMes.map(m => m.tipo === 'alimento'
+    ? [corta(m.fecha), 'Alimento', num(m.bultos), num(m.bultos) * 40, '', '', '', m.por]
+    : [corta(m.fecha), 'Despacho', '', '', num(m.cajas), num(m.estuches), huevosMov(m), m.por]), [2, 3, 4, 5, 6]);
+  descargar('informe-' + mes, L.bytes());
+}
+// Todo lo guardado, registro por registro.
+function copiaCompleta() {
+  const L = libro(), a = L.hoja('Conteo', [12, 20, 11, 7, 7, 7, 7, 7, 9, 22, 9, 8, 8], { horizontal: true });
+  titulo(L, a, 13, 'COPIA COMPLETA DEL CONTEO', 'Generada el ' + corta(hoy()));
+  tabla(L, a, 3, ['Fecha', 'Sección', 'Jaula', 'L1', 'L2', 'L3', 'L4', 'L5', 'Total jaula', 'Anotó', 'Aves del día', 'Bajas del día', 'Rotos del día'],
+    Object.keys(dias).sort().flatMap(f => { const d = dias[f], filas = Object.entries(d.jaulas || {}).sort().map(([id, r]) =>
+      [corta(f), nombreSec(r.sec), codigoDe(id), ...r.n, totalJaula(r), r.por, d.aves ?? '', d.bajas ?? '', d.rotos ?? '']);
+      return filas.length ? filas : [[corta(f), '', '', '', '', '', '', '', '', d.por, d.aves ?? '', d.bajas ?? '', d.rotos ?? '']]; }));
+  const b = L.hoja('Movimientos', [12, 12, 9, 9, 10, 12, 9, 22]);
+  titulo(L, b, 8, 'ALIMENTO Y DESPACHOS', 'Incluye registros anulados');
+  tabla(L, b, 3, ['Fecha', 'Tipo', 'Bultos', 'Cajas', 'Estuches', 'Huevos despachados', 'Anulado', 'Anotó'],
+    [...movs].sort((x, y) => x.fecha.localeCompare(y.fecha)).map(m => [corta(m.fecha), m.tipo, m.bultos ?? '', m.cajas ?? '', m.estuches ?? '', m.tipo === 'despacho' ? huevosMov(m) : '', m.anulado ? 'sí' : 'no', m.por]));
+  descargar('copia-completa-' + hoy(), L.bytes());
+}
+
 /* ---------- acciones ---------- */
 function guardarJaula() {
   const inputs = [...document.querySelectorAll('.nivel')], j = activas()[pos];
@@ -239,12 +428,6 @@ function movimiento(tipo, datos) {
   if (!Object.values(datos).some(v => v > 0)) return aviso('Escribe una cantidad');
   sucio = false; guardar(addDoc(collection(db, 'movimientos'), { tipo, fecha, ...datos, anulado: false, ...firma() })); render();
 }
-function csv(nombre, filas) {
-  const celda = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + filas.map(f => f.map(celda).join(';')).join('\r\n')], { type: 'text/csv' }));
-  a.download = `${nombre}-${hoy()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
 const val = id => num(document.getElementById(id).value);
 const ACCIONES = {
   entrar: () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => aviso('No se pudo entrar: ' + e.code)),
@@ -261,11 +444,7 @@ const ACCIONES = {
   },
   alimento: () => movimiento('alimento', { bultos: val('bultos') }),
   despacho: () => movimiento('despacho', { cajas: val('cajas'), estuches: val('estuches') }),
-  csvConteo: () => csv('conteo', [['Fecha', 'Sección', 'Jaula', 'L1', 'L2', 'L3', 'L4', 'L5', 'Total jaula', 'Anotó', 'Aves del día', 'Bajas del día', 'Rotos del día'],
-    ...Object.keys(dias).sort().flatMap(f => { const d = dias[f]; return Object.entries(d.jaulas || {}).sort().map(([id, r]) =>
-      [f, config.secciones.find(s => s.id === r.sec)?.nombre, config.secciones.flatMap(s => s.jaulas).find(j => j.id === id)?.codigo || id, ...r.n, totalJaula(r), r.por, d.aves, d.bajas, d.rotos]); })]),
-  csvMovs: () => csv('movimientos', [['Fecha', 'Tipo', 'Bultos', 'Cajas', 'Estuches', 'Huevos', 'Anulado', 'Anotó'],
-    ...[...movs].sort((a, b) => a.fecha.localeCompare(b.fecha)).map(m => [m.fecha, m.tipo, m.bultos, m.cajas, m.estuches, m.tipo === 'despacho' ? huevosMov(m) : '', m.anulado ? 'sí' : 'no', m.por])])
+  planillaDia, informeMes, copiaCompleta
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
