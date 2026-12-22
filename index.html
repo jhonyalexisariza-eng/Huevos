@@ -3,35 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#1f5c2e">
+<meta name="theme-color" content="#143d30">
 <title>Huevos del galpón</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <style>
+:root{--p:#143d30;--p2:#1d5443;--suave:#e8efec;--linea:#dfe3e8;--texto:#17212b;--gris:#5b6672}
 *{box-sizing:border-box}
-body{margin:0;background:#f5f6f1;color:#1c241d;font-family:system-ui,sans-serif;font-size:16px}
-main{max-width:480px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
-h1{margin:0;font-size:26px;color:#1f5c2e}h2{margin:8px 0 0;font-size:18px}
-button,.btn{min-height:52px;border:0;border-radius:12px;background:#1f5c2e;color:#fff;font:700 17px system-ui,sans-serif;padding:0 14px}
-button.sec{background:#e3eadf;color:#1f5c2e}
-button.link{background:none;color:#1f5c2e;min-height:44px;text-align:left;padding:0}
-input,select{width:100%;min-height:52px;border:2px solid #8a968b;border-radius:10px;padding:0 12px;font-size:20px;background:#fff;color:inherit}
-.card{background:#fff;border-radius:12px;padding:12px 14px}
+body{margin:0;background:#f2f4f6;color:var(--texto);font-family:system-ui,sans-serif;font-size:15px}
+#top{position:sticky;top:0;z-index:2;background:var(--p);color:#fff}
+#top div{max-width:480px;margin:0 auto;padding:14px 16px}
+#top b{display:block;font-size:17px;letter-spacing:.2px}#top span{font-size:12px;color:#c5d8d0}
+main{max-width:480px;margin:0 auto;padding:16px 16px 100px;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-size:20px;font-weight:700}
+h2{margin:10px 0 0;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--gris)}
+label b{font-size:13px;font-weight:600}
+button{min-height:48px;border:1px solid var(--p);border-radius:8px;background:var(--p);color:#fff;font:600 15px system-ui,sans-serif;padding:0 14px}
+button.sec{background:#fff;color:var(--p);border-color:var(--linea)}
+button.peligro{background:#fff;color:#9b1c1c;border-color:#ebcaca}
+input,select{width:100%;min-height:48px;border:1px solid #9aa4af;border-radius:8px;padding:0 12px;font-size:18px;background:#fff;color:inherit}
+input:focus,select:focus,button:focus-visible{outline:3px solid #7fb5a1;outline-offset:1px}
+.card{background:#fff;border:1px solid var(--linea);border-radius:10px;padding:12px 14px}
 .row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .g5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.big{font-size:28px;font-weight:700}.sm{font-size:13px;color:#4d5a4f}
-.kv{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}.sm{font-size:12px;color:var(--gris)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #eef0f3;font-variant-numeric:tabular-nums}.kv:last-child{border-bottom:0}.card.kv{padding:12px 14px;border-bottom:1px solid var(--linea);align-items:center}
+button.seccion{display:block;width:100%;text-align:left;background:#fff;color:var(--texto);border-color:var(--linea);padding:12px 14px}
+.seccion span{display:flex;justify-content:space-between;gap:10px}
+.seccion em{display:block;height:6px;border-radius:3px;background:#e9ecef;margin-top:9px;overflow:hidden}.seccion em i{display:block;height:100%}
+.punto{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
 .bars{display:flex;align-items:flex-end;gap:5px;height:190px}
 .bars div.c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;font-size:11px;min-width:0}
-.bars i{display:block;width:100%;border-radius:4px 4px 0 0}
-.alert{background:#fdeceb;color:#8c1c16;border-radius:12px;padding:12px 14px}
-#msg{position:fixed;left:16px;right:16px;bottom:16px;max-width:448px;margin:0 auto;background:#1c241d;color:#fff;border-radius:10px;padding:12px;text-align:center}
+.bars i{display:block;width:100%;border-radius:3px 3px 0 0}
+.alert{background:#fdf1f1;border:1px solid #ebcaca;color:#8c1c16;border-radius:10px;padding:12px 14px}
+button.wa{background:#0b6b45;border-color:#0b6b45}
+button.alerta{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid #ebcaca;border-radius:0;color:#8c1c16;font-weight:400;padding:0}button.alerta:last-child{border-bottom:0}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:2;background:#fff;border-top:1px solid var(--linea)}
+#nav div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+#nav button{background:none;border:0;border-radius:0;border-top:3px solid transparent;color:var(--gris);font-size:11px;min-height:62px;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+#nav button[aria-current=page]{color:var(--p);border-top-color:var(--p);font-weight:700}
+#nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#msg{position:fixed;left:16px;right:16px;bottom:76px;z-index:3;max-width:448px;margin:0 auto;background:#17212b;color:#fff;border-radius:8px;padding:12px;text-align:center}
 </style>
 </head>
 <body>
+<header id="top"></header>
 <main id="app"><p>Cargando… (la primera vez se necesita internet)</p></main>
+<nav id="nav" aria-label="Menú"></nav>
 <div id="msg" role="status" hidden></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -67,7 +87,9 @@ const fmt = n => Math.round(n).toLocaleString('es-CO');
 const sum = a => a.reduce((s, x) => s + x, 0);
 const totalJaula = r => r ? sum(r.n) : 0;
 const totalDia = d => sum(Object.values(d?.jaulas || {}).map(totalJaula));
-const activas = () => config.secciones.flatMap(s => s.jaulas.filter(j => j.activa).map(j => ({ ...j, sec: s })));
+const vigentes = () => config.secciones.filter(s => s.activa !== false);
+const huevosSec = (s, lista) => sum(lista.flatMap(d => Object.values(d?.jaulas || {}).filter(r => r.sec === s.id).map(totalJaula)));
+const activas = () => vigentes().flatMap(s => s.jaulas.filter(j => j.activa).map(j => ({ ...j, sec: s })));
 const huevosMov = m => num(m.cajas) * 500 + num(m.estuches) * 24;
 const vivos = t => movs.filter(m => !m.anulado && m.tipo === t);
 const postura = d => { const v = num(d?.aves) - num(d?.bajas); return v > 0 ? (totalDia(d) / v * 100).toFixed(1).replace('.', ',') + ' %' : '—'; };
@@ -98,7 +120,14 @@ function refrescar() { if (!sucio) render(); }
 function ir(v) { vista = v; sucio = false; render(); scrollTo(0, 0); }
 
 /* ---------- pantallas ---------- */
-const volver = '<button class="link" data-ir="inicio">‹ Inicio</button>';
+const volver = '';
+const icono = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const MENU = [['inicio', 'Inicio', 'M3 11l9-8 9 8M5 10v10h14V10'], ['captura', 'Conteo', 'M12 3c4 0 6 6 6 10a6 6 0 0 1-12 0c0-4 2-10 6-10z'],
+  ['movs', 'Movimientos', 'M4 8h14l-4-4M20 16H6l4 4'], ['informes', 'Informes', 'M4 20V10M10 20V4M16 20v-7M22 20H2'], ['ajustes', 'Ajustes', 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6']];
+function marco(dentro) {
+  document.getElementById('top').innerHTML = `<div><b>Control de Postura · Codornices</b><span>${dentro ? esc(user.displayName || user.email) + ' · ' + fechaLarga(fecha) : 'Registro del galpón'}</span></div>`;
+  document.getElementById('nav').innerHTML = dentro ? `<div>${MENU.map(([v, t, d]) => `<button ${v === 'captura' ? 'data-a="empezar"' : `data-ir="${v}"`} ${vista === v || (v === 'inicio' && vista === 'cierre') ? 'aria-current="page"' : ''}>${icono(d)}${t}</button>`).join('')}</div>` : '';
+}
 const campo = (id, titulo, valor, extra = '') => `<label for="${id}"><b>${titulo}</b></label><input id="${id}" type="number" inputmode="numeric" min="0" value="${esc(valor)}" ${extra}>`;
 const tarjeta = (t, v) => `<div class="card"><div class="sm">${t}</div><div class="big">${v}</div></div>`;
 
@@ -109,14 +138,15 @@ const PANTALLAS = {
 
   inicio() {
     const d = dias[fecha] || {};
-    return `<h1>Huevos del galpón</h1><div class="sm">${esc(user.displayName || user.email)} · ${fechaLarga(fecha)}</div>
-    <label for="fecha"><b>Fecha del registro</b></label><input id="fecha" type="date" value="${fecha}" max="${hoy()}">
-    <div class="g2">${tarjeta('Huevos', fmt(totalDia(d)))}${tarjeta('Postura', postura(d))}</div>
-    <button data-a="empezar">Contar huevos</button>
-    ${config.secciones.map(s => { const a = s.jaulas.filter(j => j.activa); const h = a.filter(j => d.jaulas?.[j.id]).length;
-      return `<button data-sec="${s.id}" class="row" style="background:#fff;color:${s.color};border:2px solid ${s.color}"><span style="text-align:left">${esc(s.nombre)}</span><span style="text-align:right">${h} de ${a.length}</span></button>`; }).join('')}
-    <div class="g2"><button class="sec" data-ir="cierre">Cierre del día</button><button class="sec" data-ir="movs">Alimento y despachos</button>
-    <button class="sec" data-ir="informes">Informes</button><button class="sec" data-ir="ajustes">Ajustes</button></div>`;
+    return `<label for="fecha"><b>Fecha del registro</b></label><input id="fecha" type="date" value="${fecha}" max="${hoy()}">
+    <h2>Resumen del día</h2>
+    <div class="g2">${tarjeta('Huevos recogidos', fmt(totalDia(d)))}${tarjeta('Postura', postura(d))}${tarjeta('Total de aves', d.aves ? fmt(d.aves) : '—')}${tarjeta('Huevos rotos', fmt(num(d.rotos)))}</div>
+    <div class="g2"><button data-a="empezar">Contar huevos</button><button class="sec" data-ir="cierre">Cierre del día</button></div>
+    ${alertasDe(fecha).length ? `<h2>Alertas de postura</h2><div class="alert">${alertasDe(fecha).map(a => `<button class="alerta" data-jaulaver="${esc(a.id)}"><b>${esc(a.codigo)}</b><span>${a.hoy} huevos · promedio ${a.prom}</span></button>`).join('')}</div>` : ''}
+    ${d.jaulas ? `<h2>Enviar al grupo de WhatsApp</h2><button class="wa" data-a="compartirImagen">Enviar planilla (imagen)</button><button class="sec" data-a="textoWhatsApp">Enviar resumen (texto)</button>` : ''}
+    <h2>Avance por sección</h2>
+    ${vigentes().map(s => { const a = s.jaulas.filter(j => j.activa); const h = a.filter(j => d.jaulas?.[j.id]).length;
+      return `<button class="seccion" data-sec="${s.id}"><span><b><i class="punto" style="background:${s.color}"></i>${esc(s.nombre)}</b><span>${h} de ${a.length} jaulas</span></span><em><i style="width:${a.length ? h / a.length * 100 : 0}%;background:${s.color}"></i></em></button>`; }).join('') || '<p class="sm">Crea una sección en Ajustes.</p>'}`;
   },
 
   captura() {
@@ -137,7 +167,7 @@ const PANTALLAS = {
   cierre() {
     const d = dias[fecha] || {};
     return `${volver}<h1>Cierre del día</h1><div class="sm">${fechaLarga(fecha)}</div>
-    <div class="card">${config.secciones.map(s => `<div class="kv" style="color:${s.color}"><span>${esc(s.nombre)}</span><b>${fmt(sum(Object.values(d.jaulas || {}).filter(r => r.sec === s.id).map(totalJaula)))}</b></div>`).join('')}
+    <div class="card">${config.secciones.filter(s => s.activa !== false || huevosSec(s, [d])).map(s => `<div class="kv"><span><i class="punto" style="background:${s.color}"></i>${esc(s.nombre)}</span><b>${fmt(huevosSec(s, [d]))}</b></div>`).join('')}
     <div class="kv big"><span>Total</span><span>${fmt(totalDia(d))}</span></div></div>
     ${campo('aves', 'Total de aves', d.aves ?? avesSugeridas())}
     ${campo('bajas', 'Bajas de este día (opcional)', d.bajas || '')}
@@ -175,12 +205,9 @@ const PANTALLAS = {
     const huevos = sum(fechas.map(f => totalDia(dias[f])));
     let extra = '';
     if (tab === 'huevos') {
-      const porSec = config.secciones.map(s => `<div class="kv" style="color:${s.color}"><span>${esc(s.nombre)}</span><b>${fmt(sum(fechas.flatMap(f => Object.values(dias[f].jaulas || {}).filter(r => r.sec === s.id).map(totalJaula))))}</b></div>`).join('');
+      const porSec = config.secciones.filter(s => s.activa !== false || huevosSec(s, fechas.map(f => dias[f]))).map(s => `<div class="kv"><span><i class="punto" style="background:${s.color}"></i>${esc(s.nombre)}</span><b>${fmt(huevosSec(s, fechas.map(f => dias[f])))}</b></div>`).join('');
       const niveles = [0, 1, 2, 3, 4].map(i => `<div class="card" style="padding:8px;text-align:center"><div class="sm">L${i + 1}</div><b>${fmt(sum(fechas.flatMap(f => Object.values(dias[f].jaulas || {}).map(r => r.n[i]))))}</b></div>`).join('');
-      // Alerta: jaula por debajo del 80 % de su promedio en los 7 registros anteriores (mínimo 3).
-      const alertas = activas().filter(j => { const r = dias[fecha]?.jaulas?.[j.id]; if (!r) return false;
-        const prev = anterior(fecha).filter(k => dias[k].jaulas?.[j.id]).slice(0, 7).map(k => totalJaula(dias[k].jaulas[j.id]));
-        return prev.length >= 3 && totalJaula(r) < 0.8 * sum(prev) / prev.length; }).map(j => j.codigo);
+      const alertas = alertasDe(fecha).map(a => a.codigo);
       extra = `<div class="g2">${tarjeta('Total del periodo', fmt(huevos))}${tarjeta('Promedio por día anotado', fmt(fechas.length ? huevos / fechas.length : 0))}
         ${tarjeta('Huevos rotos', fmt(sum(fechas.map(f => num(dias[f].rotos)))))}${tarjeta('Postura ' + etiqueta(fecha), postura(dias[fecha]))}</div>
         ${alertas.length ? `<div class="alert"><b>Bajaron el ${fechaLarga(fecha)}:</b> ${alertas.map(esc).join(', ')}</div>` : ''}
@@ -203,16 +230,26 @@ const PANTALLAS = {
     <button data-a="planillaDia">Planilla del día</button><button class="sec" data-a="informeMes">Informe del mes</button><button class="sec" data-a="copiaCompleta">Copia completa de los datos</button>`;
   },
 
-  ajustes: () => `${volver}<h1>Ajustes</h1><p class="sm">Cambiar nombres o desactivar jaulas no borra lo ya anotado.</p>
-    ${config.secciones.map(s => `<div class="card" style="display:flex;flex-direction:column;gap:8px"><input aria-label="Nombre de la sección" data-nombre="${s.id}" value="${esc(s.nombre)}" style="color:${s.color};font-weight:700">
-    <div class="g3">${s.jaulas.map(j => `<button class="${j.activa ? '' : 'sec'}" style="font-size:13px;padding:0;${j.activa ? 'background:' + s.color : 'text-decoration:line-through'}" data-jaula="${esc(j.id)}">${esc(j.codigo)}</button>`).join('')}</div>
-    <button class="sec" data-nueva="${s.id}">+ Agregar jaula</button></div>`).join('')}
-    <button class="sec" data-a="salir">Cerrar sesión</button>`
+  ajustes() {
+    const eliminadas = config.secciones.filter(s => s.activa === false);
+    return `<h1>Secciones y jaulas</h1><p class="sm">Nada de lo que hagas aquí borra los conteos ya guardados. Toca una jaula para desactivarla o activarla.</p>
+    ${vigentes().map(s => `<div class="card" style="display:flex;flex-direction:column;gap:8px;border-top:4px solid ${s.color}"><input aria-label="Nombre de la sección" data-nombre="${s.id}" value="${esc(s.nombre)}">
+    <div class="g3">${s.jaulas.map(j => `<button class="${j.activa ? '' : 'sec'}" style="font-size:12px;padding:0;${j.activa ? `background:${s.color};border-color:${s.color}` : 'text-decoration:line-through'}" data-jaula="${esc(j.id)}">${esc(j.codigo)}</button>`).join('')}</div>
+    <div class="g2"><button class="sec" data-nueva="${s.id}">+ Agregar jaula</button><button class="peligro" data-quitar="${s.id}">Eliminar sección</button></div></div>`).join('')}
+    <h2>Nueva sección</h2><div class="card" style="display:flex;flex-direction:column;gap:8px">
+    <label for="secNombre"><b>Nombre</b></label><input id="secNombre" maxlength="40" placeholder="Ej.: Lote enero">
+    <label for="secCodigo"><b>Letras para el código de las jaulas</b></label><input id="secCodigo" maxlength="4" placeholder="Ej.: LE">
+    <label for="secCant"><b>Cantidad de jaulas</b></label><input id="secCant" type="number" inputmode="numeric" min="1" max="60">
+    <button data-a="crearSeccion">Crear sección</button></div>
+    ${eliminadas.length ? `<h2>Secciones eliminadas</h2>${eliminadas.map(s => `<div class="card row"><span><b>${esc(s.nombre)}</b><br><span class="sm">${s.jaulas.length} jaulas</span></span><button class="sec" style="flex:0 0 120px" data-recuperar="${s.id}">Recuperar</button></div>`).join('')}` : ''}
+    <h2>Cuenta</h2><div class="card">${esc(user.email)}</div><button class="sec" data-a="salir">Cerrar sesión</button>`;
+  }
 };
 
 function render() {
   const app = document.getElementById('app');
   const v = !user ? 'entrar' : (vista === 'denegado' || vista === 'error') ? vista : !listo ? null : vista;
+  marco(!!v && !['entrar', 'denegado', 'error'].includes(v));
   app.innerHTML = v ? PANTALLAS[v]() : '<p>Cargando…</p>';
   calcular();
 }
@@ -318,7 +355,7 @@ function planillaDia() {
   let f = 3; const resumen = [];
   for (const s of config.secciones) {
     const color = colorDe(s), claro = suave(color);
-    const ids = [...new Set([...s.jaulas.filter(j => j.activa).map(j => j.id), ...Object.keys(d.jaulas || {}).filter(id => d.jaulas[id].sec === s.id)])]
+    const ids = [...new Set([...(s.activa !== false ? s.jaulas.filter(j => j.activa).map(j => j.id) : []), ...Object.keys(d.jaulas || {}).filter(id => d.jaulas[id].sec === s.id)])]
       .filter(id => !d.jaulas?.[id] || d.jaulas[id].sec === s.id);
     if (!ids.length) continue;
     const banda = L.estilo({ b: true, sz: 12, color: 'FFFFFF', fondo: color });
@@ -374,7 +411,7 @@ function informeMes() {
   const delMes = movs.filter(m => !m.anulado && m.fecha.startsWith(mes)).sort((a, b) => a.fecha.localeCompare(b.fecha));
   if (!fechas.length && !delMes.length) return aviso('No hay registros en el mes elegido');
   const L = libro(), nombreMes = new Date(mes + '-15T12:00').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }).toUpperCase();
-  const secs = config.secciones, n = secs.length;
+  const secs = config.secciones.filter(s => s.activa !== false || huevosSec(s, fechas.map(f => dias[f]))), n = secs.length;
   const a = L.hoja('Por día', [12, ...secs.map(() => 13), 11, 9, 8, 8, 10, 28], { horizontal: true });
   titulo(L, a, n + 7, 'PRODUCCIÓN DIARIA DE HUEVOS', nombreMes);
   tabla(L, a, 3, ['Fecha', ...secs.map(s => s.nombre), 'Total huevos', 'Aves', 'Bajas', 'Rotos', 'Postura', 'Responsable'], fechas.map(f => {
@@ -411,6 +448,73 @@ function copiaCompleta() {
   descargar('copia-completa-' + hoy(), L.bytes());
 }
 
+/* ---------- alertas ---------- */
+// Jaulas por debajo del 80 % de su promedio en los 7 conteos anteriores (mínimo 3).
+function alertasDe(f) {
+  return activas().map(j => {
+    const r = dias[f]?.jaulas?.[j.id]; if (!r) return null;
+    const prev = anterior(f).filter(k => dias[k].jaulas?.[j.id]).slice(0, 7).map(k => totalJaula(dias[k].jaulas[j.id]));
+    const prom = prev.length >= 3 ? sum(prev) / prev.length : 0;
+    return prom && totalJaula(r) < 0.8 * prom ? { id: j.id, codigo: j.codigo, hoy: totalJaula(r), prom: Math.round(prom) } : null;
+  }).filter(Boolean);
+}
+
+/* ---------- WhatsApp ---------- */
+// Secciones del día con sus jaulas (incluye las que faltan por contar).
+function datosDia(d) {
+  return config.secciones.map(s => {
+    const ids = [...new Set([...(s.activa !== false ? s.jaulas.filter(j => j.activa).map(j => j.id) : []), ...Object.keys(d.jaulas || {}).filter(id => d.jaulas[id].sec === s.id)])]
+      .filter(id => !d.jaulas?.[id] || d.jaulas[id].sec === s.id);
+    return { s, filas: ids.map(id => ({ codigo: codigoDe(id), r: d.jaulas?.[id] })), total: huevosSec(s, [d]) };
+  }).filter(x => x.filas.length);
+}
+function lineasResumen(d) {
+  const faltan = activas().filter(j => !d.jaulas?.[j.id]).length;
+  return [`Total huevos: ${fmt(totalDia(d))}`, d.aves ? `Total de aves: ${fmt(d.aves)}` : '', d.bajas ? `Bajas: ${d.bajas}` : '', d.rotos ? `Huevos rotos: ${d.rotos}` : '',
+    postura(d) !== '—' ? `Postura: ${postura(d)}` : '', faltan ? `⚠️ Faltan ${faltan} jaulas por contar` : ''].filter(Boolean);
+}
+function textoWhatsApp() {
+  const d = dias[fecha]; if (!d) return aviso('No hay registros en la fecha elegida');
+  const alertas = alertasDe(fecha);
+  const t = [`*CONTROL DE POSTURA · ${corta(fecha)}*`, `Responsable: ${responsables(d)}`,
+    ...datosDia(d).flatMap(x => ['', `*${x.s.nombre.toUpperCase()}: ${fmt(x.total)}*`, ...x.filas.map(f => f.r ? `${f.codigo}: ${f.r.n.join('-')} = ${totalJaula(f.r)}` : `${f.codigo}: sin contar`)]),
+    '', '*RESUMEN DEL DÍA*', ...lineasResumen(d), ...(alertas.length ? [`Bajaron: ${alertas.map(a => a.codigo).join(', ')}`] : [])].join('\n');
+  location.href = 'https://wa.me/?text=' + encodeURIComponent(t);
+}
+function imagenPlanilla(d) {
+  const grupos = datosDia(d), resumen = lineasResumen(d), alto = 30, ancho = 800;
+  const cols = [190, 90, 90, 90, 90, 90, 160];
+  const c = document.createElement('canvas'); c.width = ancho;
+  c.height = 110 + sum(grupos.map(g => (g.filas.length + 3) * alto + 16)) + (grupos.length + resumen.length + 2) * alto + 30;
+  const x = c.getContext('2d');
+  const caja = (px, py, w, h, fondo) => { x.fillStyle = fondo; x.fillRect(px, py, w, h); x.strokeStyle = '#c9d2c6'; x.strokeRect(px + .5, py + .5, w, h); };
+  const txt = (t, px, py, { color = '#17212b', tam = 17, b, al = 'center' } = {}) => { x.fillStyle = color; x.font = `${b ? 'bold ' : ''}${tam}px Arial`; x.textAlign = al; x.textBaseline = 'middle'; x.fillText(t, px, py); };
+  const fila = (y, valores, fondo, op = {}) => { let px = 0; cols.forEach((w, i) => { caja(px + 10, y, w - (i === 6 ? 20 : 0), alto, fondo); txt(valores[i], px + 10 + (w - (i === 6 ? 20 : 0)) / 2, y + alto / 2, op); px += w; }); };
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  txt('PLANILLA DE CONTROL DIARIO DE POSTURA', 400, 34, { color: '#143d30', tam: 26, b: true });
+  txt(`Fecha: ${corta(fecha)}     Responsable: ${responsables(d)}`, 400, 74, { b: true });
+  let y = 100;
+  for (const g of grupos) {
+    caja(10, y, 780, alto, g.s.color); txt('SECCIÓN: ' + g.s.nombre.toUpperCase(), 400, y + 15, { color: '#fff', b: true }); y += alto;
+    fila(y, ['JAULA', 'L1', 'L2', 'L3', 'L4', 'L5', 'TOTAL'], g.s.color, { color: '#fff', b: true }); y += alto;
+    for (const f of g.filas) { fila(y, [f.codigo, ...(f.r ? f.r.n : ['', '', '', '', '']), f.r ? totalJaula(f.r) : ''], '#fff'); y += alto; }
+    caja(10, y, 780, alto, '#eef1ef'); txt('TOTAL ' + g.s.nombre.toUpperCase(), 20, y + 15, { b: true, al: 'left' }); txt(fmt(g.total), 710, y + 15, { b: true }); y += alto + 16;
+  }
+  caja(10, y, 780, alto, '#143d30'); txt('RESUMEN DEL DÍA', 400, y + 15, { color: '#fff', b: true }); y += alto;
+  for (const g of grupos) { caja(10, y, 780, alto, '#fff'); txt(g.s.nombre, 20, y + 15, { color: g.s.color, b: true, al: 'left' }); txt(fmt(g.total), 710, y + 15, { b: true }); y += alto; }
+  for (const l of resumen) { caja(10, y, 780, alto, '#fff'); txt(l, 20, y + 15, { b: true, al: 'left' }); y += alto; }
+  return c;
+}
+// Se genera de forma inmediata para que el celular permita abrir el menú de compartir.
+function compartirImagen() {
+  const d = dias[fecha]; if (!d) return aviso('No hay registros en la fecha elegida');
+  const bytes = Uint8Array.from(atob(imagenPlanilla(d).toDataURL('image/png').split(',')[1]), ch => ch.charCodeAt(0));
+  const archivo = new File([bytes], `planilla-${fecha}.png`, { type: 'image/png' });
+  const bajar = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(archivo); a.download = archivo.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); aviso('Imagen descargada: adjúntala en WhatsApp'); };
+  if (!navigator.canShare?.({ files: [archivo] })) return bajar();
+  navigator.share({ files: [archivo], text: `Control de postura ${corta(fecha)} · Total: ${fmt(totalDia(d))} huevos` }).catch(e => { if (e.name !== 'AbortError') bajar(); });
+}
+
 /* ---------- acciones ---------- */
 function guardarJaula() {
   const inputs = [...document.querySelectorAll('.nivel')], j = activas()[pos];
@@ -432,7 +536,7 @@ const val = id => num(document.getElementById(id).value);
 const ACCIONES = {
   entrar: () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => aviso('No se pudo entrar: ' + e.code)),
   salir: () => signOut(auth),
-  empezar() { const l = activas(); pos = Math.max(0, l.findIndex(j => !dias[fecha]?.jaulas?.[j.id])); ir('captura'); },
+  empezar() { if (vista === 'captura') guardarJaula(); const l = activas(); pos = Math.max(0, l.findIndex(j => !dias[fecha]?.jaulas?.[j.id])); ir('captura'); },
   atras() { guardarJaula(); pos--; ir('captura'); },
   seguir() { guardarJaula(); if (pos >= activas().length - 1) return ir('cierre'); pos++; ir('captura'); },
   cerrar() {
@@ -444,18 +548,31 @@ const ACCIONES = {
   },
   alimento: () => movimiento('alimento', { bultos: val('bultos') }),
   despacho: () => movimiento('despacho', { cajas: val('cajas'), estuches: val('estuches') }),
-  planillaDia, informeMes, copiaCompleta
+  planillaDia, informeMes, copiaCompleta, compartirImagen, textoWhatsApp,
+  crearSeccion() {
+    const nombre = document.getElementById('secNombre').value.trim(), pref = document.getElementById('secCodigo').value.toUpperCase().replace(/[^A-Z0-9]/g, ''), n = val('secCant');
+    if (!nombre || !pref || n < 1 || n > 60) return aviso('Escribe el nombre, las letras y de 1 a 60 jaulas');
+    if (vigentes().some(s => s.nombre.toLowerCase() === nombre.toLowerCase())) return aviso('Ya existe una sección con ese nombre');
+    const c = structuredClone(config), usados = new Set(c.secciones.flatMap(s => s.jaulas.map(j => j.id)));
+    const colores = ['#a3221b', '#9a4700', '#1f5c2e', '#1d5a96', '#6b3fa0', '#00695c', '#8a2255', '#4e5d6c'];
+    const color = colores.find(x => !vigentes().some(s => s.color === x)) || colores[c.secciones.length % colores.length];
+    const jaulas = []; for (let i = 1; jaulas.length < n; i++) { const codigo = `J-${pref}-${String(i).padStart(2, '0')}`; if (!usados.has(codigo)) jaulas.push({ id: codigo, codigo, activa: true }); }
+    c.secciones.push({ id: 's' + Date.now(), nombre, color, pref, jaulas, activa: true }); guardarConfig(c);
+  }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.ir) { if (vista === 'captura') guardarJaula(); return ir(d.ir); }
   if (d.a) return ACCIONES[d.a]();
+  if (d.jaulaver) { pos = Math.max(0, activas().findIndex(j => j.id === d.jaulaver)); return ir('captura'); }
   if (d.sec) { const l = activas(); const i = l.findIndex(j => j.sec.id === d.sec && !dias[fecha]?.jaulas?.[j.id]); pos = i >= 0 ? i : Math.max(0, l.findIndex(j => j.sec.id === d.sec)); return ir('captura'); }
   if (d.tab) { tab = d.tab; return render(); }
   if (d.per) { periodo = d.per; return render(); }
   if (d.anular) { const m = movs.find(m => m.id === d.anular); if (confirm(m.anulado ? '¿Recuperar este registro?' : '¿Anular este registro?')) { guardar(updateDoc(doc(db, 'movimientos', m.id), { anulado: !m.anulado, cambio: firma() })); } return; }
   const c = structuredClone(config);
   if (d.jaula) { const j = c.secciones.flatMap(s => s.jaulas).find(j => j.id === d.jaula); if (confirm(`¿${j.activa ? 'Desactivar' : 'Activar'} ${j.codigo}?`)) { j.activa = !j.activa; guardarConfig(c); } }
+  if (d.quitar || d.recuperar) { const s = c.secciones.find(s => s.id === (d.quitar || d.recuperar));
+    if (confirm(d.quitar ? `¿Eliminar la sección "${s.nombre}"? Sus conteos guardados se conservan y la puedes recuperar.` : `¿Recuperar la sección "${s.nombre}"?`)) { s.activa = !d.quitar; guardarConfig(c); } }
   if (d.nueva) { const s = c.secciones.find(s => s.id === d.nueva); const todas = c.secciones.flatMap(x => x.jaulas);
     let i = 1, codigo; do { codigo = `J-${s.pref}-${String(i++).padStart(2, '0')}`; } while (todas.some(j => j.id === codigo));
     if (confirm(`¿Agregar ${codigo}?`)) { s.jaulas.push({ id: codigo, codigo, activa: true }); guardarConfig(c); } }
