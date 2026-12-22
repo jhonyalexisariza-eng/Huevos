@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1f5c2e">
+<title>Huevos del galpón</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f1;color:#1c241d;font-family:system-ui,sans-serif;font-size:16px}
+main{max-width:480px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-size:26px;color:#1f5c2e}h2{margin:8px 0 0;font-size:18px}
+button,.btn{min-height:52px;border:0;border-radius:12px;background:#1f5c2e;color:#fff;font:700 17px system-ui,sans-serif;padding:0 14px}
+button.sec{background:#e3eadf;color:#1f5c2e}
+button.link{background:none;color:#1f5c2e;min-height:44px;text-align:left;padding:0}
+input,select{width:100%;min-height:52px;border:2px solid #8a968b;border-radius:10px;padding:0 12px;font-size:20px;background:#fff;color:inherit}
+.card{background:#fff;border-radius:12px;padding:12px 14px}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.big{font-size:28px;font-weight:700}.sm{font-size:13px;color:#4d5a4f}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.bars{display:flex;align-items:flex-end;gap:5px;height:190px}
+.bars div.c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;font-size:11px;min-width:0}
+.bars i{display:block;width:100%;border-radius:4px 4px 0 0}
+.alert{background:#fdeceb;color:#8c1c16;border-radius:12px;padding:12px 14px}
+#msg{position:fixed;left:16px;right:16px;bottom:16px;max-width:448px;margin:0 auto;background:#1c241d;color:#fff;border-radius:10px;padding:12px;text-align:center}
+</style>
+</head>
+<body>
+<main id="app"><p>Cargando… (la primera vez se necesita internet)</p></main>
+<div id="msg" role="status" hidden></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, setDoc, addDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+const fb = initializeApp({
+  apiKey: "AIzaSyBSlfMj9qYTB_jheYzH6LbBUgsgAm1TM4s",
+  authDomain: "huevos-galpon.firebaseapp.com",
+  projectId: "huevos-galpon",
+  storageBucket: "huevos-galpon.firebasestorage.app",
+  messagingSenderId: "687096820376",
+  appId: "1:687096820376:web:74829580148b9ed16396ed"
+});
+const auth = getAuth(fb);
+const db = initializeFirestore(fb, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+
+/* ---------- datos ---------- */
+const grupo = (id, nombre, color, pref, n) => ({ id, nombre, color, pref, jaulas: Array.from({ length: n }, (_, i) => {
+  const codigo = `J-${pref}-${String(i + 1).padStart(2, '0')}`; return { id: codigo, codigo, activa: true }; }) });
+const INICIAL = { secciones: [
+  grupo('s1', 'Vieja generación', '#a3221b', 'VG', 1), grupo('s2', 'Media generación', '#9a4700', 'MG', 4),
+  grupo('s3', 'Nueva generación', '#1f5c2e', 'NG', 26), grupo('s4', 'Más Nuevas', '#1d5a96', 'MN', 10) ] };
+let user = null, config = INICIAL, dias = {}, movs = [], unsubs = [], listo = false;
+let vista = 'inicio', fecha = hoy(), pos = 0, sucio = false, tab = 'huevos', periodo = 'dia';
+
+function iso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function hoy() { return iso(new Date()); }
+const fechaLarga = f => new Date(f + 'T12:00').toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => Math.max(0, parseInt(v, 10) || 0);
+const fmt = n => Math.round(n).toLocaleString('es-CO');
+const sum = a => a.reduce((s, x) => s + x, 0);
+const totalJaula = r => r ? sum(r.n) : 0;
+const totalDia = d => sum(Object.values(d?.jaulas || {}).map(totalJaula));
+const activas = () => config.secciones.flatMap(s => s.jaulas.filter(j => j.activa).map(j => ({ ...j, sec: s })));
+const huevosMov = m => num(m.cajas) * 500 + num(m.estuches) * 24;
+const vivos = t => movs.filter(m => !m.anulado && m.tipo === t);
+const postura = d => { const v = num(d?.aves) - num(d?.bajas); return v > 0 ? (totalDia(d) / v * 100).toFixed(1).replace('.', ',') + ' %' : '—'; };
+const anterior = f => Object.keys(dias).filter(k => k < f).sort().reverse();
+const avesSugeridas = () => { const k = anterior(fecha).find(k => dias[k].aves > 0); return k ? Math.max(0, dias[k].aves - num(dias[k].bajas)) : ''; };
+const firma = () => ({ por: user.displayName || user.email, en: new Date().toISOString() });
+
+function aviso(t) { const m = document.getElementById('msg'); m.textContent = t; m.hidden = false; clearTimeout(aviso.t); aviso.t = setTimeout(() => m.hidden = true, 3500); }
+// Sin señal, Firestore guarda en el celular y sincroniza después: no se espera la respuesta.
+function guardar(promesa) { promesa.catch(e => { console.error(e); aviso('No se pudo guardar: ' + e.code); }); aviso(navigator.onLine ? 'Guardado' : 'Guardado en el celular, se enviará al volver la señal'); }
+const historial = (tipo, id, antes, despues) => addDoc(collection(db, 'historial'), { fecha, tipo, id, antes: antes ?? null, despues, ...firma() }).catch(console.error);
+
+/* ---------- sesión ---------- */
+onAuthStateChanged(auth, u => {
+  unsubs.forEach(f => f()); unsubs = []; user = u; listo = false; dias = {}; movs = []; config = INICIAL; vista = 'inicio'; sucio = false;
+  if (!u) return render();
+  const error = e => { console.error(e); vista = e.code === 'permission-denied' ? 'denegado' : 'error'; sucio = false; listo = true; render(); };
+  unsubs.push(onSnapshot(doc(db, 'config', 'galpon'), { includeMetadataChanges: true }, s => {
+    if (s.exists()) config = s.data();
+    else if (!s.metadata.fromCache) setDoc(doc(db, 'config', 'galpon'), INICIAL).catch(console.error);
+    listo = true; refrescar();
+  }, error));
+  unsubs.push(onSnapshot(collection(db, 'dias'), s => { dias = {}; s.forEach(d => dias[d.id] = d.data()); refrescar(); }, error));
+  unsubs.push(onSnapshot(collection(db, 'movimientos'), s => { movs = s.docs.map(d => ({ ...d.data(), id: d.id })); refrescar(); }, error));
+});
+// No redibujar mientras alguien está escribiendo.
+function refrescar() { if (!sucio) render(); }
+function ir(v) { vista = v; sucio = false; render(); scrollTo(0, 0); }
+
+/* ---------- pantallas ---------- */
+const volver = '<button class="link" data-ir="inicio">‹ Inicio</button>';
+const campo = (id, titulo, valor, extra = '') => `<label for="${id}"><b>${titulo}</b></label><input id="${id}" type="number" inputmode="numeric" min="0" value="${esc(valor)}" ${extra}>`;
+const tarjeta = (t, v) => `<div class="card"><div class="sm">${t}</div><div class="big">${v}</div></div>`;
+
+const PANTALLAS = {
+  entrar: () => `<h1>Huevos del galpón</h1><p>Ingresa con tu cuenta de Google autorizada.</p><button data-a="entrar">Entrar con Google</button>`,
+  denegado: () => `<h1>Sin permiso</h1><p>El correo <b>${esc(user.email)}</b> no está autorizado, o faltan las reglas de acceso. Pide al administrador que lo agregue.</p><button data-a="salir">Salir</button>`,
+  error: () => `<h1>Algo falló</h1><p>Revisa la conexión y vuelve a abrir la aplicación.</p><button data-a="salir">Salir</button>`,
+
+  inicio() {
+    const d = dias[fecha] || {};
+    return `<h1>Huevos del galpón</h1><div class="sm">${esc(user.displayName || user.email)} · ${fechaLarga(fecha)}</div>
+    <label for="fecha"><b>Fecha del registro</b></label><input id="fecha" type="date" value="${fecha}" max="${hoy()}">
+    <div class="g2">${tarjeta('Huevos', fmt(totalDia(d)))}${tarjeta('Postura', postura(d))}</div>
+    <button data-a="empezar">Contar huevos</button>
+    ${config.secciones.map(s => { const a = s.jaulas.filter(j => j.activa); const h = a.filter(j => d.jaulas?.[j.id]).length;
+      return `<button data-sec="${s.id}" class="row" style="background:#fff;color:${s.color};border:2px solid ${s.color}"><span style="text-align:left">${esc(s.nombre)}</span><span style="text-align:right">${h} de ${a.length}</span></button>`; }).join('')}
+    <div class="g2"><button class="sec" data-ir="cierre">Cierre del día</button><button class="sec" data-ir="movs">Alimento y despachos</button>
+    <button class="sec" data-ir="informes">Informes</button><button class="sec" data-ir="ajustes">Ajustes</button></div>`;
+  },
+
+  captura() {
+    const l = activas(); if (!l.length) return volver + '<p>No hay jaulas activas.</p>';
+    pos = Math.min(Math.max(pos, 0), l.length - 1);
+    const j = l[pos], r = dias[fecha]?.jaulas?.[j.id];
+    const k = anterior(fecha).find(k => dias[k].jaulas?.[j.id]), ay = k && dias[k].jaulas[j.id];
+    return `${volver}<div class="sm">${fechaLarga(fecha)} · jaula ${pos + 1} de ${l.length}</div>
+    <b style="color:${j.sec.color}">${esc(j.sec.nombre)}</b>
+    <select id="salto" aria-label="Ir a jaula">${l.map((x, i) => `<option value="${i}" ${i === pos ? 'selected' : ''}>${esc(x.codigo)}${dias[fecha]?.jaulas?.[x.id] ? ' ✓' : ''}</option>`).join('')}</select>
+    ${[0, 1, 2, 3, 4].map(i => `<div class="card row"><b style="flex:0 0 36px;font-size:20px">L${i + 1}</b><span class="sm">${ay ? 'Antes: ' + ay.n[i] : ''}</span>
+      <input style="flex:0 0 130px;text-align:center;font-size:26px" class="nivel" type="number" inputmode="numeric" min="0" aria-label="Huevos nivel ${i + 1}" value="${r ? r.n[i] : ''}"></div>`).join('')}
+    <div class="card kv"><b>Total jaula</b><b class="big" id="tj">${totalJaula(r)}</b></div>
+    ${r ? `<div class="sm">Anotó ${esc(r.por)} · ${new Date(r.en).toLocaleString('es-CO')}</div>` : ''}
+    <div class="row"><button class="sec" data-a="atras" style="flex:0 0 110px">Anterior</button><button data-a="seguir">Guardar y seguir ›</button></div>`;
+  },
+
+  cierre() {
+    const d = dias[fecha] || {};
+    return `${volver}<h1>Cierre del día</h1><div class="sm">${fechaLarga(fecha)}</div>
+    <div class="card">${config.secciones.map(s => `<div class="kv" style="color:${s.color}"><span>${esc(s.nombre)}</span><b>${fmt(sum(Object.values(d.jaulas || {}).filter(r => r.sec === s.id).map(totalJaula)))}</b></div>`).join('')}
+    <div class="kv big"><span>Total</span><span>${fmt(totalDia(d))}</span></div></div>
+    ${campo('aves', 'Total de aves', d.aves ?? avesSugeridas())}
+    ${campo('bajas', 'Bajas de este día (opcional)', d.bajas || '')}
+    ${campo('rotos', 'Huevos rotos (opcional)', d.rotos || '')}
+    <div class="card"><div class="sm">Porcentaje de postura</div><div class="big" id="post">—</div></div>
+    <button data-a="cerrar">Guardar el día</button>`;
+  },
+
+  movs() {
+    const lista = [...movs].sort((a, b) => (b.fecha + b.en).localeCompare(a.fecha + a.en)).slice(0, 15);
+    return `${volver}<h1>Alimento y despachos</h1><div class="sm">Se anota con fecha ${fechaLarga(fecha)}</div>
+    <h2>Entrada de alimento</h2>${campo('bultos', 'Bultos que llegaron (40 kg)', '')}<button data-a="alimento">Guardar entrada</button>
+    <h2>Despacho de huevos</h2>${campo('cajas', 'Cajas de 500 huevos', '')}${campo('estuches', 'Estuches de 24 huevos', '')}
+    <div class="card big" id="tot">Total: 0 huevos</div><button data-a="despacho">Guardar despacho</button>
+    <h2>Últimos registros</h2>${lista.map(m => `<div class="card row"><span style="${m.anulado ? 'text-decoration:line-through' : ''}">${esc(m.fecha)} · ${m.tipo === 'alimento' ? num(m.bultos) + ' bultos' : num(m.cajas) + ' cajas, ' + num(m.estuches) + ' estuches'}<br><span class="sm">${esc(m.por)}</span></span>
+    <button class="sec" style="flex:0 0 110px" data-anular="${esc(m.id)}">${m.anulado ? 'Recuperar' : 'Anular'}</button></div>`).join('') || '<p class="sm">Todavía no hay registros.</p>'}`;
+  },
+
+  informes() {
+    const n = periodo === 'dia' ? 7 : periodo === 'semana' ? 6 : 6;
+    const clave = f => { if (periodo === 'dia') return f; if (periodo === 'mes') return f.slice(0, 7);
+      const d = new Date(f + 'T12:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return iso(d); };
+    const claves = [...Array(n)].map((_, i) => { const d = new Date(hoy() + 'T12:00');
+      if (periodo === 'mes') { d.setDate(1); d.setMonth(d.getMonth() - (n - 1 - i)); } else d.setDate(d.getDate() - (n - 1 - i) * (periodo === 'semana' ? 7 : 1));
+      return clave(iso(d)); });
+    const etiqueta = k => periodo === 'mes' ? new Date(k + '-15T12:00').toLocaleDateString('es-CO', { month: 'short' }) : k.slice(8) + '/' + k.slice(5, 7);
+    const enRango = f => claves.includes(clave(f));
+    const serie = claves.map(k => tab === 'huevos' ? sum(Object.keys(dias).filter(f => clave(f) === k).map(f => totalDia(dias[f])))
+      : sum(vivos(tab === 'alimento' ? 'alimento' : 'despacho').filter(m => clave(m.fecha) === k).map(m => tab === 'alimento' ? num(m.bultos) : huevosMov(m))));
+    const max = Math.max(1, ...serie);
+    const color = tab === 'huevos' ? '#1f5c2e' : tab === 'alimento' ? '#9a4700' : '#1d5a96';
+    const titulo = { huevos: 'Huevos recogidos', alimento: 'Bultos que entraron', despachos: 'Huevos despachados' }[tab];
+    const boton = (attr, v, actual, t) => `<button ${actual === v ? '' : 'class="sec"'} aria-pressed="${actual === v}" ${attr}="${v}">${t}</button>`;
+    const fechas = Object.keys(dias).filter(enRango);
+    const huevos = sum(fechas.map(f => totalDia(dias[f])));
+    let extra = '';
+    if (tab === 'huevos') {
+      const porSec = config.secciones.map(s => `<div class="kv" style="color:${s.color}"><span>${esc(s.nombre)}</span><b>${fmt(sum(fechas.flatMap(f => Object.values(dias[f].jaulas || {}).filter(r => r.sec === s.id).map(totalJaula))))}</b></div>`).join('');
+      const niveles = [0, 1, 2, 3, 4].map(i => `<div class="card" style="padding:8px;text-align:center"><div class="sm">L${i + 1}</div><b>${fmt(sum(fechas.flatMap(f => Object.values(dias[f].jaulas || {}).map(r => r.n[i]))))}</b></div>`).join('');
+      // Alerta: jaula por debajo del 80 % de su promedio en los 7 registros anteriores (mínimo 3).
+      const alertas = activas().filter(j => { const r = dias[fecha]?.jaulas?.[j.id]; if (!r) return false;
+        const prev = anterior(fecha).filter(k => dias[k].jaulas?.[j.id]).slice(0, 7).map(k => totalJaula(dias[k].jaulas[j.id]));
+        return prev.length >= 3 && totalJaula(r) < 0.8 * sum(prev) / prev.length; }).map(j => j.codigo);
+      extra = `<div class="g2">${tarjeta('Total del periodo', fmt(huevos))}${tarjeta('Promedio por día anotado', fmt(fechas.length ? huevos / fechas.length : 0))}
+        ${tarjeta('Huevos rotos', fmt(sum(fechas.map(f => num(dias[f].rotos)))))}${tarjeta('Postura ' + etiqueta(fecha), postura(dias[fecha]))}</div>
+        ${alertas.length ? `<div class="alert"><b>Bajaron el ${fechaLarga(fecha)}:</b> ${alertas.map(esc).join(', ')}</div>` : ''}
+        <h2>Por sección</h2><div class="card">${porSec}</div><h2>Por nivel</h2><div class="g5">${niveles}</div>`;
+    } else if (tab === 'alimento') {
+      const b = sum(serie);
+      extra = `<div class="g2">${tarjeta('Bultos del periodo', fmt(b))}${tarjeta('Kilos del periodo', fmt(b * 40))}
+        ${tarjeta('Gramos de alimento ingresado por huevo (aprox.)', huevos && b ? fmt(b * 40000 / huevos) : '—')}</div>`;
+    } else {
+      const m = vivos('despacho').filter(m => enRango(m.fecha));
+      const disp = sum(Object.values(dias).map(d => totalDia(d) - num(d.rotos))) - sum(vivos('despacho').map(huevosMov));
+      extra = `<div class="g2">${tarjeta('Cajas de 500', fmt(sum(m.map(x => num(x.cajas)))))}${tarjeta('Estuches de 24', fmt(sum(m.map(x => num(x.estuches)))))}
+        ${tarjeta('Huevos despachados', fmt(sum(m.map(huevosMov))))}${tarjeta('Disponibles (desde que se usa la app)', fmt(disp))}</div>`;
+    }
+    return `${volver}<h1>Informes</h1>
+    <div class="g3">${boton('data-tab', 'huevos', tab, 'Huevos')}${boton('data-tab', 'alimento', tab, 'Alimento')}${boton('data-tab', 'despachos', tab, 'Despachos')}</div>
+    <div class="g3">${boton('data-per', 'dia', periodo, 'Día')}${boton('data-per', 'semana', periodo, 'Semana')}${boton('data-per', 'mes', periodo, 'Mes')}</div>
+    <div class="card"><b>${titulo}</b><div class="bars">${serie.map((v, i) => `<div class="c"><span>${v >= 10000 ? fmt(v / 1000) + 'k' : fmt(v)}</span><i style="height:${Math.round(v / max * 140)}px;background:${color}"></i><span>${etiqueta(claves[i])}</span></div>`).join('')}</div></div>
+    ${extra}<button class="sec" data-a="csvConteo">Descargar conteo (Excel)</button><button class="sec" data-a="csvMovs">Descargar alimento y despachos (Excel)</button>`;
+  },
+
+  ajustes: () => `${volver}<h1>Ajustes</h1><p class="sm">Cambiar nombres o desactivar jaulas no borra lo ya anotado.</p>
+    ${config.secciones.map(s => `<div class="card" style="display:flex;flex-direction:column;gap:8px"><input aria-label="Nombre de la sección" data-nombre="${s.id}" value="${esc(s.nombre)}" style="color:${s.color};font-weight:700">
+    <div class="g3">${s.jaulas.map(j => `<button class="${j.activa ? '' : 'sec'}" style="font-size:13px;padding:0;${j.activa ? 'background:' + s.color : 'text-decoration:line-through'}" data-jaula="${esc(j.id)}">${esc(j.codigo)}</button>`).join('')}</div>
+    <button class="sec" data-nueva="${s.id}">+ Agregar jaula</button></div>`).join('')}
+    <button class="sec" data-a="salir">Cerrar sesión</button>`
+};
+
+function render() {
+  const app = document.getElementById('app');
+  const v = !user ? 'entrar' : (vista === 'denegado' || vista === 'error') ? vista : !listo ? null : vista;
+  app.innerHTML = v ? PANTALLAS[v]() : '<p>Cargando…</p>';
+  calcular();
+}
+function calcular() {
+  const val = id => num(document.getElementById(id)?.value);
+  if (vista === 'cierre') { const p = document.getElementById('post'); if (p) p.textContent = postura({ jaulas: dias[fecha]?.jaulas, aves: val('aves'), bajas: val('bajas') }); }
+  if (vista === 'movs') { const t = document.getElementById('tot'); if (t) t.textContent = `Total: ${fmt(val('cajas') * 500 + val('estuches') * 24)} huevos`; }
+  if (vista === 'captura') { const t = document.getElementById('tj'); if (t) t.textContent = sum([...document.querySelectorAll('.nivel')].map(i => num(i.value))); }
+}
+
+/* ---------- acciones ---------- */
+function guardarJaula() {
+  const inputs = [...document.querySelectorAll('.nivel')], j = activas()[pos];
+  if (!sucio || !j) return;
+  const n = inputs.map(i => num(i.value)), antes = dias[fecha]?.jaulas?.[j.id];
+  sucio = false;
+  if (antes && antes.n.join() === n.join()) return;
+  if (!antes && inputs.every(i => i.value === '')) return;
+  const reg = { n, sec: j.sec.id, ...firma() };
+  guardar(setDoc(doc(db, 'dias', fecha), { jaulas: { [j.id]: reg } }, { merge: true }));
+  historial('jaula', j.id, antes?.n, n);
+}
+function guardarConfig(c) { config = c; sucio = false; guardar(setDoc(doc(db, 'config', 'galpon'), c)); render(); }
+function movimiento(tipo, datos) {
+  if (!Object.values(datos).some(v => v > 0)) return aviso('Escribe una cantidad');
+  sucio = false; guardar(addDoc(collection(db, 'movimientos'), { tipo, fecha, ...datos, anulado: false, ...firma() })); render();
+}
+function csv(nombre, filas) {
+  const celda = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + filas.map(f => f.map(celda).join(';')).join('\r\n')], { type: 'text/csv' }));
+  a.download = `${nombre}-${hoy()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const val = id => num(document.getElementById(id).value);
+const ACCIONES = {
+  entrar: () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => aviso('No se pudo entrar: ' + e.code)),
+  salir: () => signOut(auth),
+  empezar() { const l = activas(); pos = Math.max(0, l.findIndex(j => !dias[fecha]?.jaulas?.[j.id])); ir('captura'); },
+  atras() { guardarJaula(); pos--; ir('captura'); },
+  seguir() { guardarJaula(); if (pos >= activas().length - 1) return ir('cierre'); pos++; ir('captura'); },
+  cerrar() {
+    const antes = dias[fecha], d = { aves: val('aves'), bajas: val('bajas'), rotos: val('rotos') };
+    if (d.rotos > totalDia(antes)) return aviso('Los rotos no pueden ser más que los huevos contados');
+    if (d.aves && d.bajas > d.aves) return aviso('Las bajas no pueden ser más que las aves');
+    sucio = false; guardar(setDoc(doc(db, 'dias', fecha), { ...d, ...firma() }, { merge: true }));
+    historial('cierre', fecha, antes && { aves: antes.aves ?? null, bajas: antes.bajas ?? null, rotos: antes.rotos ?? null }, d); ir('inicio');
+  },
+  alimento: () => movimiento('alimento', { bultos: val('bultos') }),
+  despacho: () => movimiento('despacho', { cajas: val('cajas'), estuches: val('estuches') }),
+  csvConteo: () => csv('conteo', [['Fecha', 'Sección', 'Jaula', 'L1', 'L2', 'L3', 'L4', 'L5', 'Total jaula', 'Anotó', 'Aves del día', 'Bajas del día', 'Rotos del día'],
+    ...Object.keys(dias).sort().flatMap(f => { const d = dias[f]; return Object.entries(d.jaulas || {}).sort().map(([id, r]) =>
+      [f, config.secciones.find(s => s.id === r.sec)?.nombre, config.secciones.flatMap(s => s.jaulas).find(j => j.id === id)?.codigo || id, ...r.n, totalJaula(r), r.por, d.aves, d.bajas, d.rotos]); })]),
+  csvMovs: () => csv('movimientos', [['Fecha', 'Tipo', 'Bultos', 'Cajas', 'Estuches', 'Huevos', 'Anulado', 'Anotó'],
+    ...[...movs].sort((a, b) => a.fecha.localeCompare(b.fecha)).map(m => [m.fecha, m.tipo, m.bultos, m.cajas, m.estuches, m.tipo === 'despacho' ? huevosMov(m) : '', m.anulado ? 'sí' : 'no', m.por])])
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.ir) { if (vista === 'captura') guardarJaula(); return ir(d.ir); }
+  if (d.a) return ACCIONES[d.a]();
+  if (d.sec) { const l = activas(); const i = l.findIndex(j => j.sec.id === d.sec && !dias[fecha]?.jaulas?.[j.id]); pos = i >= 0 ? i : Math.max(0, l.findIndex(j => j.sec.id === d.sec)); return ir('captura'); }
+  if (d.tab) { tab = d.tab; return render(); }
+  if (d.per) { periodo = d.per; return render(); }
+  if (d.anular) { const m = movs.find(m => m.id === d.anular); if (confirm(m.anulado ? '¿Recuperar este registro?' : '¿Anular este registro?')) { guardar(updateDoc(doc(db, 'movimientos', m.id), { anulado: !m.anulado, cambio: firma() })); } return; }
+  const c = structuredClone(config);
+  if (d.jaula) { const j = c.secciones.flatMap(s => s.jaulas).find(j => j.id === d.jaula); if (confirm(`¿${j.activa ? 'Desactivar' : 'Activar'} ${j.codigo}?`)) { j.activa = !j.activa; guardarConfig(c); } }
+  if (d.nueva) { const s = c.secciones.find(s => s.id === d.nueva); const todas = c.secciones.flatMap(x => x.jaulas);
+    let i = 1, codigo; do { codigo = `J-${s.pref}-${String(i++).padStart(2, '0')}`; } while (todas.some(j => j.id === codigo));
+    if (confirm(`¿Agregar ${codigo}?`)) { s.jaulas.push({ id: codigo, codigo, activa: true }); guardarConfig(c); } }
+});
+document.addEventListener('input', e => { if (e.target.id === 'fecha' || e.target.id === 'salto') return; sucio = true; calcular(); });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'fecha') { fecha = t.value && t.value <= hoy() ? t.value : hoy(); render(); }
+  if (t.id === 'salto') { const destino = +t.value; guardarJaula(); pos = destino; ir('captura'); }
+  if (t.dataset.nombre && t.value.trim()) { const c = structuredClone(config); c.secciones.find(s => s.id === t.dataset.nombre).nombre = t.value.trim(); guardarConfig(c); }
+});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
