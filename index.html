@@ -40,9 +40,15 @@ button.seccion{display:block;width:100%;text-align:left;background:#fff;color:va
 .alert{background:#fdf1f1;border:1px solid #ebcaca;color:#8c1c16;border-radius:10px;padding:12px 14px}
 button.wa{background:#0b6b45;border-color:#0b6b45}
 button.alerta{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid #ebcaca;border-radius:0;color:#8c1c16;font-weight:400;padding:0}button.alerta:last-child{border-bottom:0}
+.ficha{display:flex;flex-direction:column;gap:10px}.ficha .cab{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.ficha .cab b{font-size:17px}
+.chip{font-size:12px;font-weight:700;border-radius:20px;padding:5px 10px;white-space:nowrap}
+.datos b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.avance{position:relative;height:8px;background:#e9ecef;border-radius:4px}.avance i{display:block;height:100%;border-radius:4px}.avance u{position:absolute;left:90%;top:-3px;width:2px;height:14px;background:#17212b}
+.mini{display:flex;align-items:flex-end;gap:4px}.mini div{flex:1;max-width:44px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;min-width:0}.mini i{display:block;width:100%;border-radius:2px 2px 0 0}
+button.aviso{display:flex;justify-content:space-between;align-items:center;text-align:left;background:#fdf1f1;border-color:#ebcaca;color:#8c1c16;font-weight:400;padding:10px 14px}
 #nav{position:fixed;left:0;right:0;bottom:0;z-index:2;background:#fff;border-top:1px solid var(--linea)}
-#nav div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
-#nav button{background:none;border:0;border-radius:0;border-top:3px solid transparent;color:var(--gris);font-size:11px;min-height:62px;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+#nav div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+#nav button{background:none;border:0;border-radius:0;border-top:3px solid transparent;color:var(--gris);font-size:10px;min-height:62px;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 #nav button[aria-current=page]{color:var(--p);border-top-color:var(--p);font-weight:700}
 #nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #msg{position:fixed;left:16px;right:16px;bottom:76px;z-index:3;max-width:448px;margin:0 auto;background:#17212b;color:#fff;border-radius:8px;padding:12px;text-align:center}
@@ -129,6 +135,7 @@ function ir(v) { vista = v; sucio = false; render(); scrollTo(0, 0); }
 const volver = '';
 const icono = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const MENU = [['inicio', 'Inicio', 'M3 11l9-8 9 8M5 10v10h14V10'], ['captura', 'Conteo', 'M12 3c4 0 6 6 6 10a6 6 0 0 1-12 0c0-4 2-10 6-10z'],
+  ['alertas', 'Postura', 'M3 17l6-6 4 4 8-8M21 7v6M21 7h-6'],
   ['movs', 'Movimientos', 'M4 8h14l-4-4M20 16H6l4 4'], ['informes', 'Informes', 'M4 20V10M10 20V4M16 20v-7M22 20H2'], ['ajustes', 'Ajustes', 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6']];
 function marco(dentro) {
   document.getElementById('top').innerHTML = `<div><b>Control de Postura · Codornices</b><span>${dentro ? esc(user.displayName || user.email) + ' · ' + fechaLarga(fecha) : 'Registro del galpón'}</span></div>`;
@@ -148,7 +155,8 @@ const PANTALLAS = {
     <h2>Resumen del día</h2>
     <div class="g2">${tarjeta('Huevos recogidos', fmt(totalDia(d)))}${tarjeta('Postura', postura(d))}${tarjeta('Total de aves', d.aves ? fmt(d.aves) : '—')}${tarjeta('Huevos rotos', fmt(num(d.rotos)))}</div>
     <div class="g2"><button data-a="empezar">Contar huevos</button><button class="sec" data-ir="cierre">Cierre del día</button></div>
-    ${alertasDe(fecha).length ? `<h2>Alertas de postura</h2><div class="alert">${alertasDe(fecha).map(a => `<button class="alerta" data-jaulaver="${esc(a.id)}"><b>${esc(a.codigo)}</b><span>${a.hoy} huevos · promedio ${a.prom}</span></button>`).join('')}</div>` : ''}
+    ${(() => { const l = seguimientos(fecha), b = l.filter(x => x.estado === 'baja').length, r = l.filter(x => x.estado === 'recuperando').length;
+      return b || r ? `<button class="aviso" data-ir="alertas"><span><b>Control de postura</b><br>${b} en baja · ${r} recuperándose</span><span>Ver ›</span></button>` : ''; })()}
     ${d.jaulas ? `<h2>Enviar al grupo de WhatsApp</h2><button class="wa" data-a="compartirImagen">Enviar planilla (imagen)</button><button class="sec" data-a="textoWhatsApp">Enviar resumen (texto)</button>` : ''}
     <h2>Avance por sección</h2>
     ${vigentes().map(s => { const a = s.jaulas.filter(j => j.activa); const h = a.filter(j => d.jaulas?.[j.id]).length;
@@ -190,6 +198,16 @@ const PANTALLAS = {
     <div class="card big" id="tot">Total: 0 huevos</div><button data-a="despacho">Guardar despacho</button>
     <h2>Últimos registros</h2>${lista.map(m => `<div class="card row"><span style="${m.anulado ? 'text-decoration:line-through' : ''}">${esc(m.fecha)} · ${m.tipo === 'alimento' ? num(m.bultos) + ' bultos' : num(m.cajas) + ' cajas, ' + num(m.estuches) + ' estuches'}<br><span class="sm">${esc(m.por)}</span></span>
     <button class="sec" style="flex:0 0 110px" data-anular="${esc(m.id)}">${m.anulado ? 'Recuperar' : 'Anular'}</button></div>`).join('') || '<p class="sm">Todavía no hay registros.</p>'}`;
+  },
+
+  alertas() {
+    const l = seguimientos(fecha), de = e => l.filter(x => x.estado === e);
+    const grupo = (e, titulo) => de(e).length ? `<h2>${titulo}</h2>${de(e).map(fichaPostura).join('')}` : '';
+    return `<h1>Control de postura</h1><div class="sm">Hasta el ${fechaLarga(fecha)}</div>
+    <div class="g3">${Object.entries(ESTADOS).map(([e, [t, c]]) => `<div class="card"><div class="sm">${t}</div><div class="big" style="color:${c}">${de(e).length}</div></div>`).join('')}</div>
+    ${l.length ? grupo('baja', 'En baja') + grupo('recuperando', 'En recuperación') + grupo('recuperada', 'Recuperadas en los últimos 30 días')
+      : '<div class="card">No hay jaulas en seguimiento. Se necesitan al menos 3 conteos de una jaula para saber su promedio normal.</div>'}
+    <p class="sm">Entra en baja con menos del 80 % de su promedio normal y se considera recuperada al volver al 90 %.</p>`;
   },
 
   informes() {
@@ -463,15 +481,45 @@ function copiaCompleta() {
   descargar('copia-completa-' + hoy(), L.bytes());
 }
 
-/* ---------- alertas ---------- */
-// Jaulas por debajo del 80 % de su promedio en los 7 conteos anteriores (mínimo 3).
-function alertasDe(f) {
-  return activas().map(j => {
-    const r = dias[f]?.jaulas?.[j.id]; if (!r) return null;
-    const prev = anterior(f).filter(k => dias[k].jaulas?.[j.id]).slice(0, 7).map(k => totalJaula(dias[k].jaulas[j.id]));
-    const prom = prev.length >= 3 ? sum(prev) / prev.length : 0;
-    return prom && totalJaula(r) < 0.8 * prom ? { id: j.id, codigo: j.codigo, hoy: totalJaula(r), prom: Math.round(prom) } : null;
-  }).filter(Boolean);
+/* ---------- control de postura ---------- */
+// Baja: menos del 80 % de lo normal. Recuperada: vuelve al 90 % o más.
+// "Normal" = promedio de los últimos 7 conteos sanos (mínimo 3). Mientras dura la baja ese promedio no cambia.
+function seguimiento(j, f) {
+  const desde = config.reinicios?.[j.id] || '';
+  const sanos = []; let ep = null, ultimaRecuperada = null;
+  for (const k of Object.keys(dias).filter(k => k <= f && k >= desde && dias[k].jaulas?.[j.id]).sort()) {
+    const v = totalJaula(dias[k].jaulas[j.id]);
+    if (ep) {
+      ep.vals.push({ f: k, v });
+      if (v >= 0.9 * ep.base) { ultimaRecuperada = { ...ep, fin: k }; ep = null; sanos.push(v); }
+      continue;
+    }
+    const ult = sanos.slice(-7), base = ult.length >= 3 ? sum(ult) / ult.length : 0;
+    if (base && v < 0.8 * base) ep = { inicio: k, base, vals: [{ f: k, v }] }; else sanos.push(v);
+  }
+  const e = ep || ultimaRecuperada; if (!e) return null;
+  const hoyV = e.vals[e.vals.length - 1], minimo = Math.min(...e.vals.map(x => x.v));
+  const estado = !ep ? 'recuperada' : hoyV.v >= 0.8 * e.base || hoyV.v - minimo >= 0.1 * e.base ? 'recuperando' : 'baja';
+  return { ...e, j, estado, hoy: hoyV.v, ultimo: hoyV.f, pct: hoyV.v / e.base };
+}
+function seguimientos(f) {
+  const hace30 = new Date(f + 'T12:00'); hace30.setDate(hace30.getDate() - 30); const limite = iso(hace30);
+  return activas().map(j => seguimiento(j, f)).filter(x => x && (x.estado !== 'recuperada' || x.fin >= limite)).sort((a, b) => a.pct - b.pct);
+}
+// Jaulas contadas en la fecha que siguen en baja.
+const alertasDe = f => seguimientos(f).filter(x => x.estado === 'baja' && x.ultimo === f).map(x => ({ id: x.j.id, codigo: x.j.codigo }));
+const ESTADOS = { baja: ['En baja', '#b42318', '#fdf1f1'], recuperando: ['Recuperándose', '#8a5300', '#fff6e5'], recuperada: ['Recuperada', '#146c43', '#eaf6ef'] };
+function fichaPostura(x) {
+  const [texto, color, fondo] = ESTADOS[x.estado], ult = x.vals.slice(-10), max = Math.max(x.base, ...ult.map(v => v.v), 1);
+  const dm = k => k.slice(8) + '/' + k.slice(5, 7);
+  return `<div class="card ficha">
+    <div class="cab"><span><b>${esc(x.j.codigo)}</b><br><span class="sm"><i class="punto" style="background:${x.j.sec.color}"></i>${esc(x.j.sec.nombre)}</span></span><span class="chip" style="color:${color};background:${fondo}">${texto}</span></div>
+    <div class="g3 datos"><div><span class="sm">Normal</span><b>${Math.round(x.base)}</b></div><div><span class="sm">${x.estado === 'recuperada' ? 'Al recuperar' : 'Último'}</span><b>${x.hoy}</b></div><div><span class="sm">De lo normal</span><b style="color:${color}">${Math.round(x.pct * 100)} %</b></div></div>
+    <div class="avance" role="img" aria-label="${Math.round(x.pct * 100)} por ciento de lo normal"><i style="width:${Math.min(100, x.pct * 100)}%;background:${color}"></i><u></u></div>
+    <div class="mini">${ult.map(v => `<div><span>${v.v}</span><i style="height:${Math.round(v.v / max * 46)}px;background:${v.v >= 0.9 * x.base ? '#146c43' : v.v >= 0.8 * x.base ? '#c58a1a' : '#b42318'}"></i><span>${dm(v.f)}</span></div>`).join('')}</div>
+    <div class="sm">${x.estado === 'recuperada' ? `Bajó el ${dm(x.inicio)} y se recuperó el ${dm(x.fin)}, en ${x.vals.length - 1} conteos.` : `Bajó el ${dm(x.inicio)} · ${x.vals.length} ${x.vals.length === 1 ? 'conteo' : 'conteos'} en seguimiento · último: ${dm(x.ultimo)}`}</div>
+    ${x.estado === 'recuperada' ? '' : `<div class="g2"><button class="sec" data-jaulaver="${esc(x.j.id)}">Ver jaula</button><button class="sec" data-normal="${esc(x.j.id)}">Aceptar como normal</button></div>`}
+  </div>`;
 }
 
 /* ---------- WhatsApp ---------- */
@@ -583,6 +631,8 @@ document.addEventListener('click', e => {
   if (d.a) return ACCIONES[d.a]();
   if (d.jaulaver) { pos = Math.max(0, activas().findIndex(j => j.id === d.jaulaver)); return ir('captura'); }
   if (d.sec) { const l = activas(); const i = l.findIndex(j => j.sec.id === d.sec && !dias[fecha]?.jaulas?.[j.id]); pos = i >= 0 ? i : Math.max(0, l.findIndex(j => j.sec.id === d.sec)); return ir('captura'); }
+  if (d.normal) { const x = seguimiento(activas().find(j => j.id === d.normal), fecha);
+    if (x && confirm(`¿Aceptar el nivel actual de ${x.j.codigo} como normal? Úsalo si tiene menos aves o la baja es definitiva.`)) { const c = structuredClone(config); c.reinicios = { ...c.reinicios, [x.j.id]: x.inicio }; guardarConfig(c); } return; }
   if (d.tab) { tab = d.tab; return render(); }
   if (d.per) { periodo = d.per; return render(); }
   if (d.anular) { const m = movs.find(m => m.id === d.anular); if (confirm(m.anulado ? '¿Recuperar este registro?' : '¿Anular este registro?')) { guardar(updateDoc(doc(db, 'movimientos', m.id), { anulado: !m.anulado, cambio: firma() })); } return; }
