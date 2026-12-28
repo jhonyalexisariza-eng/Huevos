@@ -89,6 +89,12 @@ const totalJaula = r => r ? sum(r.n) : 0;
 const totalDia = d => sum(Object.values(d?.jaulas || {}).map(totalJaula));
 const vigentes = () => config.secciones.filter(s => s.activa !== false);
 const huevosSec = (s, lista) => sum(lista.flatMap(d => Object.values(d?.jaulas || {}).filter(r => r.sec === s.id).map(totalJaula)));
+const eliminadas = () => config.secciones.filter(s => s.activa === false);
+// Un día sin las jaulas de secciones eliminadas (para que no sumen en los informes).
+const soloVigentes = d => { const ids = new Set(vigentes().map(s => s.id)); return { ...d, jaulas: Object.fromEntries(Object.entries(d?.jaulas || {}).filter(([, r]) => ids.has(r.sec))) }; };
+const codigoNum = (pref, i) => `J-${pref}-${String(i).padStart(2, '0')}`;
+const letrasEnUso = (pref, menos) => vigentes().some(s => s.id !== menos && (s.pref === pref || s.jaulas.some(j => j.codigo.startsWith(`J-${pref}-`))));
+const desordenada = s => s.jaulas.some((j, i) => j.codigo !== codigoNum(s.pref, i + 1));
 const activas = () => vigentes().flatMap(s => s.jaulas.filter(j => j.activa).map(j => ({ ...j, sec: s })));
 const huevosMov = m => num(m.cajas) * 500 + num(m.estuches) * 24;
 const vivos = t => movs.filter(m => !m.anulado && m.tipo === t);
@@ -195,23 +201,25 @@ const PANTALLAS = {
       return clave(iso(d)); });
     const etiqueta = k => periodo === 'mes' ? new Date(k + '-15T12:00').toLocaleDateString('es-CO', { month: 'short' }) : k.slice(8) + '/' + k.slice(5, 7);
     const enRango = f => claves.includes(clave(f));
-    const serie = claves.map(k => tab === 'huevos' ? sum(Object.keys(dias).filter(f => clave(f) === k).map(f => totalDia(dias[f])))
+    const serie = claves.map(k => tab === 'huevos' ? sum(Object.keys(dias).filter(f => clave(f) === k).map(f => totalDia(soloVigentes(dias[f]))))
       : sum(vivos(tab === 'alimento' ? 'alimento' : 'despacho').filter(m => clave(m.fecha) === k).map(m => tab === 'alimento' ? num(m.bultos) : huevosMov(m))));
     const max = Math.max(1, ...serie);
     const color = tab === 'huevos' ? '#1f5c2e' : tab === 'alimento' ? '#9a4700' : '#1d5a96';
     const titulo = { huevos: 'Huevos recogidos', alimento: 'Bultos que entraron', despachos: 'Huevos despachados' }[tab];
     const boton = (attr, v, actual, t) => `<button ${actual === v ? '' : 'class="sec"'} aria-pressed="${actual === v}" ${attr}="${v}">${t}</button>`;
-    const fechas = Object.keys(dias).filter(enRango);
-    const huevos = sum(fechas.map(f => totalDia(dias[f])));
+    const enPeriodo = Object.keys(dias).filter(enRango);
+    const fechas = enPeriodo.filter(f => !Object.keys(dias[f].jaulas || {}).length || Object.keys(soloVigentes(dias[f]).jaulas).length);
+    const huevos = sum(fechas.map(f => totalDia(soloVigentes(dias[f]))));
     let extra = '';
     if (tab === 'huevos') {
-      const porSec = config.secciones.filter(s => s.activa !== false || huevosSec(s, fechas.map(f => dias[f]))).map(s => `<div class="kv"><span><i class="punto" style="background:${s.color}"></i>${esc(s.nombre)}</span><b>${fmt(huevosSec(s, fechas.map(f => dias[f])))}</b></div>`).join('');
-      const niveles = [0, 1, 2, 3, 4].map(i => `<div class="card" style="padding:8px;text-align:center"><div class="sm">L${i + 1}</div><b>${fmt(sum(fechas.flatMap(f => Object.values(dias[f].jaulas || {}).map(r => r.n[i]))))}</b></div>`).join('');
+      const porSec = vigentes().map(s => `<div class="kv"><span><i class="punto" style="background:${s.color}"></i>${esc(s.nombre)}</span><b>${fmt(huevosSec(s, fechas.map(f => dias[f])))}</b></div>`).join('');
+      const niveles = [0, 1, 2, 3, 4].map(i => `<div class="card" style="padding:8px;text-align:center"><div class="sm">L${i + 1}</div><b>${fmt(sum(fechas.flatMap(f => Object.values(soloVigentes(dias[f]).jaulas).map(r => r.n[i]))))}</b></div>`).join('');
       const alertas = alertasDe(fecha).map(a => a.codigo);
       extra = `<div class="g2">${tarjeta('Total del periodo', fmt(huevos))}${tarjeta('Promedio por día anotado', fmt(fechas.length ? huevos / fechas.length : 0))}
         ${tarjeta('Huevos rotos', fmt(sum(fechas.map(f => num(dias[f].rotos)))))}${tarjeta('Postura ' + etiqueta(fecha), postura(dias[fecha]))}</div>
         ${alertas.length ? `<div class="alert"><b>Bajaron el ${fechaLarga(fecha)}:</b> ${alertas.map(esc).join(', ')}</div>` : ''}
-        <h2>Por sección</h2><div class="card">${porSec}</div><h2>Por nivel</h2><div class="g5">${niveles}</div>`;
+        <h2>Por sección</h2><div class="card">${porSec}</div><h2>Por nivel</h2><div class="g5">${niveles}</div>
+        ${eliminadas().length ? `<h2>Secciones anteriores</h2><div class="sm">Eliminadas. No suman en los totales de arriba.</div><div class="card">${eliminadas().map(s => `<div class="kv"><span><i class="punto" style="background:${s.color}"></i>${esc(s.nombre)}<br><span class="sm">En este periodo: ${fmt(huevosSec(s, enPeriodo.map(f => dias[f])))}</span></span><span style="text-align:right"><b>${fmt(huevosSec(s, Object.values(dias)))}</b><br><span class="sm">histórico</span></span></div>`).join('')}</div>` : ''}`;
     } else if (tab === 'alimento') {
       const b = sum(serie);
       extra = `<div class="g2">${tarjeta('Bultos del periodo', fmt(b))}${tarjeta('Kilos del periodo', fmt(b * 40))}
@@ -231,17 +239,18 @@ const PANTALLAS = {
   },
 
   ajustes() {
-    const eliminadas = config.secciones.filter(s => s.activa === false);
+    const borradas = eliminadas();
     return `<h1>Secciones y jaulas</h1><p class="sm">Nada de lo que hagas aquí borra los conteos ya guardados. Toca una jaula para desactivarla o activarla.</p>
     ${vigentes().map(s => `<div class="card" style="display:flex;flex-direction:column;gap:8px;border-top:4px solid ${s.color}"><input aria-label="Nombre de la sección" data-nombre="${s.id}" value="${esc(s.nombre)}">
     <div class="g3">${s.jaulas.map(j => `<button class="${j.activa ? '' : 'sec'}" style="font-size:12px;padding:0;${j.activa ? `background:${s.color};border-color:${s.color}` : 'text-decoration:line-through'}" data-jaula="${esc(j.id)}">${esc(j.codigo)}</button>`).join('')}</div>
+    ${desordenada(s) ? `<button class="sec" data-numerar="${s.id}">Numerar jaulas desde 01</button>` : ''}
     <div class="g2"><button class="sec" data-nueva="${s.id}">+ Agregar jaula</button><button class="peligro" data-quitar="${s.id}">Eliminar sección</button></div></div>`).join('')}
     <h2>Nueva sección</h2><div class="card" style="display:flex;flex-direction:column;gap:8px">
     <label for="secNombre"><b>Nombre</b></label><input id="secNombre" maxlength="40" placeholder="Ej.: Lote enero">
     <label for="secCodigo"><b>Letras para el código de las jaulas</b></label><input id="secCodigo" maxlength="4" placeholder="Ej.: LE">
     <label for="secCant"><b>Cantidad de jaulas</b></label><input id="secCant" type="number" inputmode="numeric" min="1" max="60">
     <button data-a="crearSeccion">Crear sección</button></div>
-    ${eliminadas.length ? `<h2>Secciones eliminadas</h2>${eliminadas.map(s => `<div class="card row"><span><b>${esc(s.nombre)}</b><br><span class="sm">${s.jaulas.length} jaulas</span></span><button class="sec" style="flex:0 0 120px" data-recuperar="${s.id}">Recuperar</button></div>`).join('')}` : ''}
+    ${borradas.length ? `<h2>Secciones eliminadas</h2>${borradas.map(s => `<div class="card row"><span><b>${esc(s.nombre)}</b><br><span class="sm">${s.jaulas.length} jaulas</span></span><button class="sec" style="flex:0 0 120px" data-recuperar="${s.id}">Recuperar</button></div>`).join('')}` : ''}
     <h2>Cuenta</h2><div class="card">${esc(user.email)}</div><button class="sec" data-a="salir">Cerrar sesión</button>`;
   }
 };
@@ -411,18 +420,18 @@ function informeMes() {
   const delMes = movs.filter(m => !m.anulado && m.fecha.startsWith(mes)).sort((a, b) => a.fecha.localeCompare(b.fecha));
   if (!fechas.length && !delMes.length) return aviso('No hay registros en el mes elegido');
   const L = libro(), nombreMes = new Date(mes + '-15T12:00').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }).toUpperCase();
-  const secs = config.secciones.filter(s => s.activa !== false || huevosSec(s, fechas.map(f => dias[f]))), n = secs.length;
+  const secs = vigentes(), n = secs.length;
   const a = L.hoja('Por día', [12, ...secs.map(() => 13), 11, 9, 8, 8, 10, 28], { horizontal: true });
-  titulo(L, a, n + 7, 'PRODUCCIÓN DIARIA DE HUEVOS', nombreMes);
+  titulo(L, a, n + 7, 'PRODUCCIÓN DIARIA DE HUEVOS', nombreMes + (eliminadas().length ? ' · Sin secciones eliminadas (la postura sí cuenta todo lo recogido ese día)' : ''));
   tabla(L, a, 3, ['Fecha', ...secs.map(s => s.nombre), 'Total huevos', 'Aves', 'Bajas', 'Rotos', 'Postura', 'Responsable'], fechas.map(f => {
     const d = dias[f], vivas = num(d.aves) - num(d.bajas);
-    return [corta(f), ...secs.map(s => sum(Object.values(d.jaulas || {}).filter(r => r.sec === s.id).map(totalJaula))), totalDia(d), d.aves || '', d.bajas ?? '', d.rotos ?? '', vivas > 0 ? { pct: totalDia(d) / vivas } : '', responsables(d)];
+    return [corta(f), ...secs.map(s => sum(Object.values(d.jaulas || {}).filter(r => r.sec === s.id).map(totalJaula))), totalDia(soloVigentes(d)), d.aves || '', d.bajas ?? '', d.rotos ?? '', vivas > 0 ? { pct: totalDia(d) / vivas } : '', responsables(d)];
   }), [...secs.map((_, i) => i + 1), n + 1, n + 3, n + 4]);
-  const ids = [...new Set([...activas().map(j => j.id), ...fechas.flatMap(f => Object.keys(dias[f].jaulas || {}))])];
+  const ids = [...new Set([...activas().map(j => j.id), ...fechas.flatMap(f => Object.keys(soloVigentes(dias[f]).jaulas))])];
   const b = L.hoja('Por jaula', [11, 18, ...fechas.map(() => 7), 10], { horizontal: true });
   titulo(L, b, Math.max(8, fechas.length + 3), 'HUEVOS POR JAULA Y POR DÍA', nombreMes);
   tabla(L, b, 3, ['Jaula', 'Sección', ...fechas.map(f => f.slice(8) + '/' + f.slice(5, 7)), 'Total'], ids.map(id => {
-    const v = fechas.map(f => dias[f].jaulas?.[id] ? totalJaula(dias[f].jaulas[id]) : '');
+    const v = fechas.map(f => soloVigentes(dias[f]).jaulas[id] ? totalJaula(dias[f].jaulas[id]) : '');
     const sec = config.secciones.find(s => s.jaulas.some(j => j.id === id))?.nombre || '';
     return [codigoDe(id), sec, ...v, sum(v.map(num))];
   }), [...fechas.map((_, i) => i + 2), fechas.length + 2]);
@@ -431,6 +440,12 @@ function informeMes() {
   tabla(L, c, 3, ['Fecha', 'Tipo', 'Bultos', 'Kilos', 'Cajas de 500', 'Estuches de 24', 'Huevos despachados', 'Anotó'], delMes.map(m => m.tipo === 'alimento'
     ? [corta(m.fecha), 'Alimento', num(m.bultos), num(m.bultos) * 40, '', '', '', m.por]
     : [corta(m.fecha), 'Despacho', '', '', num(m.cajas), num(m.estuches), huevosMov(m), m.por]), [2, 3, 4, 5, 6]);
+  const viejas = eliminadas().filter(s => huevosSec(s, fechas.map(f => dias[f])));
+  if (viejas.length) {
+    const h = L.hoja('Secciones anteriores', [12, ...viejas.map(() => 18)]);
+    titulo(L, h, Math.max(4, viejas.length + 1), 'SECCIONES ANTERIORES', nombreMes);
+    tabla(L, h, 3, ['Fecha', ...viejas.map(s => s.nombre)], fechas.map(f => [corta(f), ...viejas.map(s => huevosSec(s, [dias[f]]))]), viejas.map((_, i) => i + 1));
+  }
   descargar('informe-' + mes, L.bytes());
 }
 // Todo lo guardado, registro por registro.
@@ -553,11 +568,13 @@ const ACCIONES = {
     const nombre = document.getElementById('secNombre').value.trim(), pref = document.getElementById('secCodigo').value.toUpperCase().replace(/[^A-Z0-9]/g, ''), n = val('secCant');
     if (!nombre || !pref || n < 1 || n > 60) return aviso('Escribe el nombre, las letras y de 1 a 60 jaulas');
     if (vigentes().some(s => s.nombre.toLowerCase() === nombre.toLowerCase())) return aviso('Ya existe una sección con ese nombre');
-    const c = structuredClone(config), usados = new Set(c.secciones.flatMap(s => s.jaulas.map(j => j.id)));
+    if (letrasEnUso(pref)) return aviso(`Las letras ${pref} ya las usa otra sección. Escribe otras.`);
+    const c = structuredClone(config);
     const colores = ['#a3221b', '#9a4700', '#1f5c2e', '#1d5a96', '#6b3fa0', '#00695c', '#8a2255', '#4e5d6c'];
     const color = colores.find(x => !vigentes().some(s => s.color === x)) || colores[c.secciones.length % colores.length];
-    const jaulas = []; for (let i = 1; jaulas.length < n; i++) { const codigo = `J-${pref}-${String(i).padStart(2, '0')}`; if (!usados.has(codigo)) jaulas.push({ id: codigo, codigo, activa: true }); }
-    c.secciones.push({ id: 's' + Date.now(), nombre, color, pref, jaulas, activa: true }); guardarConfig(c);
+    // El identificador interno es único; el código visible siempre empieza en 01.
+    const sid = 's' + Date.now(), jaulas = Array.from({ length: n }, (_, i) => ({ id: `${sid}-${i + 1}`, codigo: codigoNum(pref, i + 1), activa: true }));
+    c.secciones.push({ id: sid, nombre, color, pref, jaulas, activa: true }); guardarConfig(c);
   }
 };
 document.addEventListener('click', e => {
@@ -573,9 +590,15 @@ document.addEventListener('click', e => {
   if (d.jaula) { const j = c.secciones.flatMap(s => s.jaulas).find(j => j.id === d.jaula); if (confirm(`¿${j.activa ? 'Desactivar' : 'Activar'} ${j.codigo}?`)) { j.activa = !j.activa; guardarConfig(c); } }
   if (d.quitar || d.recuperar) { const s = c.secciones.find(s => s.id === (d.quitar || d.recuperar));
     if (confirm(d.quitar ? `¿Eliminar la sección "${s.nombre}"? Sus conteos guardados se conservan y la puedes recuperar.` : `¿Recuperar la sección "${s.nombre}"?`)) { s.activa = !d.quitar; guardarConfig(c); } }
-  if (d.nueva) { const s = c.secciones.find(s => s.id === d.nueva); const todas = c.secciones.flatMap(x => x.jaulas);
-    let i = 1, codigo; do { codigo = `J-${s.pref}-${String(i++).padStart(2, '0')}`; } while (todas.some(j => j.id === codigo));
-    if (confirm(`¿Agregar ${codigo}?`)) { s.jaulas.push({ id: codigo, codigo, activa: true }); guardarConfig(c); } }
+  if (d.nueva) { const s = c.secciones.find(s => s.id === d.nueva);
+    let i = 1; while (s.jaulas.some(j => j.codigo === codigoNum(s.pref, i))) i++;
+    const codigo = codigoNum(s.pref, i);
+    if (confirm(`¿Agregar ${codigo}?`)) { s.jaulas.push({ id: `${s.id}-${Date.now()}`, codigo, activa: true }); guardarConfig(c); } }
+  if (d.numerar) { const s = c.secciones.find(s => s.id === d.numerar);
+    const pref = (prompt('Letras para el código de las jaulas:', s.pref) || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    if (!pref) return;
+    if (letrasEnUso(pref, s.id)) return aviso(`Las letras ${pref} ya las usa otra sección`);
+    s.pref = pref; s.jaulas.forEach((j, i) => j.codigo = codigoNum(pref, i + 1)); guardarConfig(c); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'fecha' || e.target.id === 'salto') return; sucio = true; calcular(); });
 document.addEventListener('change', e => {
@@ -584,6 +607,14 @@ document.addEventListener('change', e => {
   if (t.id === 'salto') { const destino = +t.value; guardarJaula(); pos = destino; ir('captura'); }
   if (t.dataset.nombre && t.value.trim()) { const c = structuredClone(config); c.secciones.find(s => s.id === t.dataset.nombre).nombre = t.value.trim(); guardarConfig(c); }
 });
+let diaActual = hoy();
+function revisarDia() {
+  const h = hoy(); if (h === diaActual) return;
+  if (fecha === diaActual && user) { if (vista === 'captura') guardarJaula(); fecha = h; ir('inicio'); }
+  diaActual = h;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarDia(); });
+setInterval(revisarDia, 60000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
